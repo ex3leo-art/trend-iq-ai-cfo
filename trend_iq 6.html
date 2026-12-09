@@ -1311,17 +1311,10 @@
             <div class="subtle-box p-3 mb-3 text-center">
               <div class="small text-muted">Verification code sent via <strong id="otpChannelLabel">Email</strong> to</div>
               <div class="fw-bold text-primary" id="otpMaskedTarget">fo***@company.com</div>
+              <div class="text-muted mt-1" style="font-size: 0.74rem;" id="otpInboxHint">Check your inbox (and Spam/Promotions folder) for your 6-digit code.</div>
               <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-decoration-none" style="font-size: 0.75rem;" onclick="backToAuthStep1()">
                 <i class="bi bi-pencil-square me-1"></i> Change Email / Mobile
               </button>
-            </div>
-
-            <!-- Sandbox / Demo OTP Helper (Shown only when SMTP/SMS keys aren't set on server) -->
-            <div id="sandboxOtpNotice" class="alert alert-info py-2 px-3 small d-none mb-3">
-              <div class="d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-info-circle-fill me-1"></i> <strong>Demo OTP:</strong> <code class="fs-6 fw-bold" id="sandboxOtpCode">123456</code></span>
-                <button type="button" class="btn btn-info btn-sm text-white fw-semibold py-0 px-2" onclick="autoFillSandboxOtp()">Auto-Fill</button>
-              </div>
             </div>
 
             <div class="mb-3">
@@ -1331,10 +1324,6 @@
 
             <button type="button" class="btn btn-success w-100 fw-semibold py-2 mb-2" id="btnVerifyOtp" onclick="submitVerifyOtp()">
               <i class="bi bi-check-circle-fill me-1"></i> Verify & Continue to Dashboard
-            </button>
-
-            <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold mb-2 d-none" id="btnMagicLinkVerify" onclick="submitVerifyMagicLink()">
-              <i class="bi bi-link-45deg me-1"></i> Or Verify Instantly via Email Link
             </button>
 
             <div class="d-flex justify-content-between align-items-center small text-muted mt-2">
@@ -1814,18 +1803,63 @@
 
       try {
         if (window.location.protocol === 'file:') {
-          if (otp !== authFormState.sandboxOtp) throw new Error('Incorrect 6-digit OTP.');
-          const localUser = {
-            id: 'local_usr',
-            fullName: document.getElementById('authFullNameInput').value.trim() || 'Verified Founder',
-            email: authFormState.channel === 'email' ? authFormState.lastIdentifier : '',
-            mobile: authFormState.channel === 'mobile' ? authFormState.lastIdentifier : '',
-            verifiedChannel: authFormState.channel
-          };
-          completeLoginSuccess('local_session', localUser);
+          showAuthAlert('Please open TREND IQ via your server URL (http://localhost:8000 or Render URL) to send real Email/SMS OTPs.');
           return;
         }
 
+        const res = await fetch('/api/auth/request-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: authFormState.mode,
+            channel,
+            identifier,
+            fullName,
+            baseUrl: window.location.origin
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Could not send verification code.');
+        }
+
+        authFormState.lastIdentifier = data.identifier || identifier;
+        showOtpVerificationStep(data);
+      } catch (err) {
+        showAuthAlert(err.message || 'Verification request failed.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    function showOtpVerificationStep(data) {
+      document.getElementById('authStep1').classList.add('d-none');
+      document.getElementById('authStep2').classList.remove('d-none');
+      document.getElementById('otpChannelLabel').textContent = data.channel === 'email' ? 'Email' : 'Mobile SMS';
+      document.getElementById('otpMaskedTarget').textContent = data.maskedTarget;
+      document.getElementById('otpInboxHint').textContent = data.channel === 'email'
+        ? 'Check your Gmail inbox (and Spam folder) for your 6-digit OTP or verification link.'
+        : 'Check your mobile phone SMS messages for your 6-digit OTP.';
+
+      startOtpCountdown(data.expiresInSeconds || 300);
+      document.getElementById('authOtpInput').focus();
+    }
+
+    async function submitVerifyOtp() {
+      hideAuthAlert();
+      const otp = document.getElementById('authOtpInput').value.trim();
+      if (otp.length !== 6) {
+        showAuthAlert('Please enter the 6-digit verification OTP.');
+        return;
+      }
+
+      const btn = document.getElementById('btnVerifyOtp');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verifying...';
+
+      try {
         const res = await fetch('/api/auth/verify-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
