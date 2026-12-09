@@ -150,45 +150,6 @@
       padding: 1rem;
       margin: 0.75rem;
       border-radius: 12px;
-      background: #1f1f1f;
-      border: 1px solid #2a2a2a;
-    }
-
-    .sidebar-link {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.68rem 0.85rem;
-      border-radius: 10px;
-      color: var(--sidebar-text);
-      text-decoration: none;
-      font-size: 0.875rem;
-      font-weight: 500;
-      margin-bottom: 0.25rem;
-      cursor: pointer;
-      transition: all 0.18s ease;
-      border: none;
-      background: transparent;
-      width: 100%;
-      text-align: left;
-    }
-
-    .sidebar-link:hover {
-      background-color: var(--sidebar-hover);
-      color: #ffffff;
-    }
-
-    .sidebar-link.active {
-      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-      color: #ffffff;
-      font-weight: 600;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-    }
-
-    .sidebar-footer {
-      padding: 1rem;
-      margin: 0.75rem;
-      border-radius: 12px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.07);
     }
@@ -218,7 +179,7 @@
 
     .search-box {
       position: relative;
-      max-width: 340px;
+      max-width: 310px;
       width: 100%;
     }
 
@@ -459,6 +420,32 @@
       color: #2563eb;
     }
 
+    /* Auth Modal Styles */
+    .otp-code-input {
+      letter-spacing: 0.55em;
+      font-size: 1.45rem;
+      font-weight: 800;
+      text-align: center;
+      padding-left: 1.1rem;
+    }
+
+    .auth-tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 0.65rem;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .auth-tab-btn.active {
+      color: #2563eb;
+      border-bottom-color: #2563eb;
+    }
+
     /* Floating Quick AI Button */
     .floating-ai-btn {
       position: fixed;
@@ -580,13 +567,17 @@
       </button>
     </div>
 
+    <!-- Account Status Footer -->
     <div class="sidebar-footer">
       <div class="d-flex align-items-center justify-content-between mb-1">
-        <span class="text-secondary fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.04em;">FORECAST ENGINE</span>
+        <span class="text-secondary fw-semibold" style="font-size: 0.68rem; letter-spacing: 0.04em;" id="sidebarAccountTag">GUEST SANDBOX</span>
         <span class="badge bg-success" style="font-size: 0.65rem;">Online</span>
       </div>
-      <div class="text-white fw-semibold small">ARIMA-LSTM Hybrid</div>
-      <div class="text-secondary" style="font-size: 0.72rem;">2σ Anomaly Guard • Grounded RAG</div>
+      <div class="text-white fw-semibold small text-truncate" id="sidebarAccountName">Not Signed In</div>
+      <div class="text-secondary text-truncate mb-2" style="font-size: 0.72rem;" id="sidebarAccountContact">Sign in to sync your personal ledger</div>
+      <button class="btn btn-primary btn-sm w-100 fw-semibold py-1" id="sidebarAuthBtn" onclick="openAuthModal('signin')">
+        <i class="bi bi-person-badge me-1"></i> Sign In / Sign Up
+      </button>
     </div>
   </aside>
 
@@ -618,32 +609,40 @@
         </button>
 
         <!-- Primary Upload CTA -->
-        <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 d-flex align-items-center gap-2 rounded-3 shadow-sm" onclick="triggerFileUpload()">
+        <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2 d-none d-md-flex align-items-center gap-2 rounded-3" onclick="triggerFileUpload()">
           <i class="bi bi-upload"></i>
-          <span class="d-none sm:inline d-sm-inline">Upload Ledger (CSV/XLSX)</span>
+          <span>Upload Ledger</span>
         </button>
+
+        <!-- Account Sign In / User Profile Pill -->
+        <div id="topbarAuthArea">
+          <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 d-flex align-items-center gap-2 rounded-3 shadow-sm" onclick="openAuthModal('signin')">
+            <i class="bi bi-shield-lock-fill"></i>
+            <span>Sign In / Sign Up</span>
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- MAIN CONTENT AREA -->
     <main class="main-container">
 
-      <!-- ZERO-STATE WELCOME BANNER (Visible when no data is loaded) -->
+      <!-- ZERO-STATE WELCOME BANNER -->
       <div id="zeroStateBanner" class="surface-card p-4 mb-4 border-primary border-opacity-25">
         <div class="row align-items-center g-3">
           <div class="col-lg-7">
             <span class="badge badge-soft-primary mb-2 px-2 py-1">ZERO-STATE WORKSPACE READY</span>
             <h5 class="fw-bold mb-1">Welcome to TREND IQ — Your Autonomous AI CFO</h5>
             <p class="text-muted small mb-0">
-              Your workspace starts clean at zero. Upload a CSV/Excel financial ledger, add transactions manually, or load an instant 8-month test dataset to activate anomaly detection, ML runway projections, and AI CFO advisory.
+              Sign in with Email or Mobile OTP to save your personal ledger in the cloud, upload a CSV/Excel file, or load an instant 8-month demo dataset.
             </p>
           </div>
           <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
-            <button class="btn btn-primary btn-sm fw-semibold px-3 py-2" onclick="triggerFileUpload()">
-              <i class="bi bi-cloud-arrow-up me-1"></i> Upload CSV / XLSX
+            <button class="btn btn-primary btn-sm fw-semibold px-3 py-2" id="bannerAuthBtn" onclick="openAuthModal('signup')">
+              <i class="bi bi-person-plus-fill me-1"></i> Create Account
             </button>
-            <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2" onclick="openAddModal()">
-              <i class="bi bi-plus-lg me-1"></i> Add Ledger Entry
+            <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2" onclick="triggerFileUpload()">
+              <i class="bi bi-cloud-arrow-up me-1"></i> Upload CSV / XLSX
             </button>
             <button class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-2" onclick="loadDemoDataset()">
               <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Load Demo Dataset
@@ -1229,6 +1228,132 @@
   <input type="file" id="ledgerFileInput" class="d-none" accept=".csv,.xlsx,.xls" onchange="handleFileSelected(event)">
 
   <!-- =======================================================================
+       MODAL 0: SIGN UP & SIGN IN WITH EMAIL / MOBILE OTP VERIFICATION
+       ======================================================================= -->
+  <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content overflow-hidden">
+        <div class="modal-header border-0 pb-0 pt-4 px-4">
+          <div class="d-flex align-items-center gap-2">
+            <div class="brand-logo" style="width: 36px; height: 36px; font-size: 1rem;">
+              <i class="bi bi-shield-check"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold mb-0" id="authModalTitle">Sign In to TREND IQ</h5>
+              <div class="text-muted" style="font-size: 0.74rem;">Passwordless OTP & Email Verification Security</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body px-4 pt-3 pb-4">
+          <!-- Mode Switcher: Sign In vs Sign Up -->
+          <div class="d-flex border-bottom mb-3" style="border-color: var(--border-color) !important;">
+            <button type="button" class="auth-tab-btn active" id="tabAuthSignin" onclick="setAuthMode('signin')">Sign In</button>
+            <button type="button" class="auth-tab-btn" id="tabAuthSignup" onclick="setAuthMode('signup')">Create Account (Sign Up)</button>
+          </div>
+
+          <!-- Error / Info Banner -->
+          <div id="authAlertBox" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+
+          <!-- STEP 1: ENTER EMAIL OR MOBILE NUMBER -->
+          <div id="authStep1">
+            <!-- Full Name (Shown only during Sign Up) -->
+            <div class="mb-3 d-none" id="authFullNameGroup">
+              <label class="form-label small fw-semibold">Full Name / Company Name</label>
+              <input type="text" class="form-control" id="authFullNameInput" placeholder="e.g., Sujith K • Acme Labs">
+            </div>
+
+            <!-- Channel Selector: Email vs Mobile -->
+            <label class="form-label small fw-semibold">Verify Using</label>
+            <div class="btn-group w-100 mb-3" role="group">
+              <button type="button" class="btn btn-primary btn-sm fw-semibold py-2" id="btnChannelEmail" onclick="setAuthChannel('email')">
+                <i class="bi bi-envelope-fill me-1"></i> Email Address
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold py-2" id="btnChannelMobile" onclick="setAuthChannel('mobile')">
+                <i class="bi bi-phone-fill me-1"></i> Mobile Number (SMS)
+              </button>
+            </div>
+
+            <!-- Email Input -->
+            <div class="mb-3" id="authEmailGroup">
+              <label class="form-label small fw-semibold">Email Address</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                <input type="email" class="form-control" id="authEmailInput" placeholder="founder@company.com">
+              </div>
+              <div class="form-text" style="font-size: 0.74rem;">We will send a 6-digit OTP and a 1-click verification link to your email.</div>
+            </div>
+
+            <!-- Mobile Input -->
+            <div class="mb-3 d-none" id="authMobileGroup">
+              <label class="form-label small fw-semibold">Mobile Number</label>
+              <div class="input-group">
+                <select class="form-select" id="authCountryCode" style="max-width: 105px;">
+                  <option value="+91" selected>+91 (IN)</option>
+                  <option value="+1">+1 (US)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+971">+971 (AE)</option>
+                  <option value="+65">+65 (SG)</option>
+                </select>
+                <input type="tel" class="form-control" id="authMobileInput" placeholder="9876543210">
+              </div>
+              <div class="form-text" style="font-size: 0.74rem;">We will send a 6-digit SMS OTP to verify your mobile number.</div>
+            </div>
+
+            <button type="button" class="btn btn-primary w-100 fw-semibold py-2 mt-1" id="btnSendOtp" onclick="submitRequestOtp()">
+              <i class="bi bi-send-check-fill me-1"></i> Send Verification OTP
+            </button>
+          </div>
+
+          <!-- STEP 2: VERIFY 6-DIGIT OTP OR MAGIC LINK -->
+          <div id="authStep2" class="d-none">
+            <div class="subtle-box p-3 mb-3 text-center">
+              <div class="small text-muted">Verification code sent via <strong id="otpChannelLabel">Email</strong> to</div>
+              <div class="fw-bold text-primary" id="otpMaskedTarget">fo***@company.com</div>
+              <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-decoration-none" style="font-size: 0.75rem;" onclick="backToAuthStep1()">
+                <i class="bi bi-pencil-square me-1"></i> Change Email / Mobile
+              </button>
+            </div>
+
+            <!-- Sandbox / Demo OTP Helper (Shown only when SMTP/SMS keys aren't set on server) -->
+            <div id="sandboxOtpNotice" class="alert alert-info py-2 px-3 small d-none mb-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-info-circle-fill me-1"></i> <strong>Demo OTP:</strong> <code class="fs-6 fw-bold" id="sandboxOtpCode">123456</code></span>
+                <button type="button" class="btn btn-info btn-sm text-white fw-semibold py-0 px-2" onclick="autoFillSandboxOtp()">Auto-Fill</button>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Enter 6-Digit Verification OTP</label>
+              <input type="text" class="form-control otp-code-input" id="authOtpInput" maxlength="6" inputmode="numeric" placeholder="••••••" oninput="this.value = this.value.replace(/\D/g, '')">
+            </div>
+
+            <button type="button" class="btn btn-success w-100 fw-semibold py-2 mb-2" id="btnVerifyOtp" onclick="submitVerifyOtp()">
+              <i class="bi bi-check-circle-fill me-1"></i> Verify & Continue to Dashboard
+            </button>
+
+            <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold mb-2 d-none" id="btnMagicLinkVerify" onclick="submitVerifyMagicLink()">
+              <i class="bi bi-link-45deg me-1"></i> Or Verify Instantly via Email Link
+            </button>
+
+            <div class="d-flex justify-content-between align-items-center small text-muted mt-2">
+              <span id="otpCountdownText">Expires in 05:00</span>
+              <button type="button" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none" id="btnResendOtp" onclick="submitRequestOtp()">Resend OTP</button>
+            </div>
+          </div>
+
+          <div class="text-center mt-3 pt-2 border-top" style="border-color: var(--border-color) !important;">
+            <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none" data-bs-dismiss="modal">
+              Continue in Guest Sandbox (No Account Required)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
        MODAL 1: MULTI-ROW ADD LEDGER ENTRY
        ======================================================================= -->
   <div class="modal fade" id="addLedgerModal" tabindex="-1" aria-hidden="true">
@@ -1406,11 +1531,23 @@
 
   <script>
     /* =========================================================================
-       1. APPLICATION STATE (ZERO-STATE ON BOOT)
+       1. APPLICATION STATE & AUTHENTICATION STATE
        ========================================================================= */
     const INR_RATE = 83.0;
     let currentCurrency = 'USD';
     let isDarkMode = false;
+
+    // Auth state
+    let authToken = localStorage.getItem('trendiq_auth_token') || '';
+    let currentUser = null;
+    let authFormState = {
+      mode: 'signin',
+      channel: 'email',
+      lastIdentifier: '',
+      magicToken: '',
+      sandboxOtp: '',
+      timerInterval: null
+    };
 
     // Zero-state initialization: completely empty on open
     let ledgerData = [];
@@ -1463,12 +1600,20 @@
     let overviewZoomState = { totalPoints: 0, minIdx: 0, maxIdx: 0 };
 
     /* =========================================================================
-       2. INITIALIZATION & NAVIGATION
+       2. INITIALIZATION, AUTH VERIFICATION & BACKEND SYNC
        ========================================================================= */
     let isHydratingFromServer = false;
     let isBackendConnected = false;
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function getAuthHeaders(extra = {}) {
+      const headers = { ...extra };
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+      return headers;
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
       const savedKey = sessionStorage.getItem('trendiq_gemini_key') || '';
       if (savedKey) {
         const keyInput = document.getElementById('directGeminiKeyInput');
@@ -1480,8 +1625,345 @@
       setupChartWheelZoom();
       resetChat();
       recalculateAll();
-      loadStateFromBackend();
+
+      // Check if visitor arrived via an email verification magic link (?verify_token=...)
+      const urlParams = new URLSearchParams(window.location.search);
+      const verifyTokenParam = urlParams.get('verify_token');
+      if (verifyTokenParam) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await verifyViaMagicTokenDirect(verifyTokenParam);
+      }
+
+      await loadStateFromBackend();
     });
+
+    function openAuthModal(mode = 'signin') {
+      setAuthMode(mode);
+      backToAuthStep1();
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('authModal'));
+      modal.show();
+    }
+
+    function setAuthMode(mode) {
+      authFormState.mode = mode;
+      document.getElementById('tabAuthSignin').classList.toggle('active', mode === 'signin');
+      document.getElementById('tabAuthSignup').classList.toggle('active', mode === 'signup');
+      document.getElementById('authModalTitle').textContent = mode === 'signup'
+        ? 'Create Your TREND IQ Account'
+        : 'Sign In to TREND IQ';
+      document.getElementById('authFullNameGroup').classList.toggle('d-none', mode !== 'signup');
+      hideAuthAlert();
+    }
+
+    function setAuthChannel(channel) {
+      authFormState.channel = channel;
+      document.getElementById('btnChannelEmail').className = channel === 'email'
+        ? 'btn btn-primary btn-sm fw-semibold py-2'
+        : 'btn btn-outline-secondary btn-sm fw-semibold py-2';
+      document.getElementById('btnChannelMobile').className = channel === 'mobile'
+        ? 'btn btn-primary btn-sm fw-semibold py-2'
+        : 'btn btn-outline-secondary btn-sm fw-semibold py-2';
+      document.getElementById('authEmailGroup').classList.toggle('d-none', channel !== 'email');
+      document.getElementById('authMobileGroup').classList.toggle('d-none', channel !== 'mobile');
+      hideAuthAlert();
+    }
+
+    function showAuthAlert(msg, type = 'danger') {
+      const box = document.getElementById('authAlertBox');
+      box.className = `alert alert-${type} py-2 px-3 small mb-3`;
+      box.innerHTML = msg;
+      box.classList.remove('d-none');
+    }
+
+    function hideAuthAlert() {
+      const box = document.getElementById('authAlertBox');
+      if (box) box.classList.add('d-none');
+    }
+
+    function backToAuthStep1() {
+      if (authFormState.timerInterval) clearInterval(authFormState.timerInterval);
+      document.getElementById('authStep1').classList.remove('d-none');
+      document.getElementById('authStep2').classList.add('d-none');
+      document.getElementById('authOtpInput').value = '';
+      hideAuthAlert();
+    }
+
+    function startOtpCountdown(seconds = 300) {
+      if (authFormState.timerInterval) clearInterval(authFormState.timerInterval);
+      let remaining = seconds;
+      const el = document.getElementById('otpCountdownText');
+      const renderTick = () => {
+        const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+        const secs = String(remaining % 60).padStart(2, '0');
+        el.textContent = remaining > 0 ? `Expires in ${mins}:${secs}` : 'OTP Expired — click Resend';
+        if (remaining <= 0) clearInterval(authFormState.timerInterval);
+        remaining--;
+      };
+      renderTick();
+      authFormState.timerInterval = setInterval(renderTick, 1000);
+    }
+
+    async function submitRequestOtp() {
+      hideAuthAlert();
+      const channel = authFormState.channel;
+      const fullName = document.getElementById('authFullNameInput').value.trim();
+      let identifier = '';
+
+      if (channel === 'email') {
+        identifier = document.getElementById('authEmailInput').value.trim();
+      } else {
+        const cc = document.getElementById('authCountryCode').value;
+        const num = document.getElementById('authMobileInput').value.trim();
+        identifier = num.startsWith('+') ? num : `${cc}${num}`;
+      }
+
+      if (!identifier) {
+        showAuthAlert(`Please enter your ${channel === 'email' ? 'email address' : 'mobile number'}.`);
+        return;
+      }
+
+      const btn = document.getElementById('btnSendOtp');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending Verification...';
+
+      try {
+        // Standalone file:// fallback if opened without server
+        if (window.location.protocol === 'file:') {
+          const code = String(Math.floor(100000 + Math.random() * 900000));
+          authFormState.lastIdentifier = identifier;
+          authFormState.sandboxOtp = code;
+          authFormState.magicToken = 'local_' + code;
+          showOtpVerificationStep({
+            channel,
+            maskedTarget: identifier,
+            deliveryMode: 'sandbox_preview',
+            sandboxOtp: code,
+            expiresInSeconds: 300
+          });
+          return;
+        }
+
+        const res = await fetch('/api/auth/request-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: authFormState.mode,
+            channel,
+            identifier,
+            fullName,
+            baseUrl: window.location.origin
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Could not send verification code.');
+        }
+
+        authFormState.lastIdentifier = data.identifier || identifier;
+        authFormState.magicToken = data.magicToken || '';
+        authFormState.sandboxOtp = data.sandboxOtp || '';
+        showOtpVerificationStep(data);
+      } catch (err) {
+        showAuthAlert(err.message || 'Verification request failed.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    function showOtpVerificationStep(data) {
+      document.getElementById('authStep1').classList.add('d-none');
+      document.getElementById('authStep2').classList.remove('d-none');
+      document.getElementById('otpChannelLabel').textContent = data.channel === 'email' ? 'Email' : 'Mobile SMS';
+      document.getElementById('otpMaskedTarget').textContent = data.maskedTarget;
+
+      const magicBtn = document.getElementById('btnMagicLinkVerify');
+      magicBtn.classList.toggle('d-none', data.channel !== 'email');
+
+      const sandboxBox = document.getElementById('sandboxOtpNotice');
+      if (data.sandboxOtp) {
+        document.getElementById('sandboxOtpCode').textContent = data.sandboxOtp;
+        sandboxBox.classList.remove('d-none');
+      } else {
+        sandboxBox.classList.add('d-none');
+      }
+
+      startOtpCountdown(data.expiresInSeconds || 300);
+      document.getElementById('authOtpInput').focus();
+    }
+
+    function autoFillSandboxOtp() {
+      if (authFormState.sandboxOtp) {
+        document.getElementById('authOtpInput').value = authFormState.sandboxOtp;
+      }
+    }
+
+    async function submitVerifyOtp() {
+      hideAuthAlert();
+      const otp = document.getElementById('authOtpInput').value.trim();
+      if (otp.length !== 6) {
+        showAuthAlert('Please enter the 6-digit verification OTP.');
+        return;
+      }
+
+      const btn = document.getElementById('btnVerifyOtp');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verifying...';
+
+      try {
+        if (window.location.protocol === 'file:') {
+          if (otp !== authFormState.sandboxOtp) throw new Error('Incorrect 6-digit OTP.');
+          const localUser = {
+            id: 'local_usr',
+            fullName: document.getElementById('authFullNameInput').value.trim() || 'Verified Founder',
+            email: authFormState.channel === 'email' ? authFormState.lastIdentifier : '',
+            mobile: authFormState.channel === 'mobile' ? authFormState.lastIdentifier : '',
+            verifiedChannel: authFormState.channel
+          };
+          completeLoginSuccess('local_session', localUser);
+          return;
+        }
+
+        const res = await fetch('/api/auth/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel: authFormState.channel,
+            identifier: authFormState.lastIdentifier,
+            otp
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'OTP verification failed.');
+        }
+
+        await completeLoginSuccess(data.token, data.user);
+      } catch (err) {
+        showAuthAlert(err.message || 'Verification failed.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    async function submitVerifyMagicLink() {
+      if (!authFormState.magicToken) return;
+      await verifyViaMagicTokenDirect(authFormState.magicToken);
+    }
+
+    async function verifyViaMagicTokenDirect(tokenStr) {
+      try {
+        if (window.location.protocol === 'file:') {
+          autoFillSandboxOtp();
+          await submitVerifyOtp();
+          return;
+        }
+        const res = await fetch('/api/auth/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ magicToken: tokenStr })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.detail || 'Verification link expired.');
+          return;
+        }
+        await completeLoginSuccess(data.token, data.user);
+      } catch (err) {
+        showToast('Could not verify email link.');
+      }
+    }
+
+    async function completeLoginSuccess(token, user) {
+      if (authFormState.timerInterval) clearInterval(authFormState.timerInterval);
+      authToken = token;
+      currentUser = user;
+      localStorage.setItem('trendiq_auth_token', token);
+
+      const modalEl = document.getElementById('authModal');
+      const modalInstance = bootstrap.Modal.getInstance(modalEl);
+      if (modalInstance) modalInstance.hide();
+
+      updateAuthUI();
+      await loadStateFromBackend();
+      resetChat();
+      showToast(`Welcome, ${user.fullName}! Your verified workspace is active.`);
+    }
+
+    async function logoutAccount() {
+      try {
+        if (window.location.protocol !== 'file:' && authToken) {
+          await fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: getAuthHeaders()
+          });
+        }
+      } catch (e) {}
+
+      authToken = '';
+      currentUser = null;
+      localStorage.removeItem('trendiq_auth_token');
+      updateAuthUI();
+      await loadStateFromBackend();
+      resetChat();
+      showToast('Signed out. Switched to Guest Sandbox.');
+    }
+
+    function updateAuthUI() {
+      const topbarArea = document.getElementById('topbarAuthArea');
+      const sideTag = document.getElementById('sidebarAccountTag');
+      const sideName = document.getElementById('sidebarAccountName');
+      const sideContact = document.getElementById('sidebarAccountContact');
+      const sideBtn = document.getElementById('sidebarAuthBtn');
+      const bannerAuthBtn = document.getElementById('bannerAuthBtn');
+
+      if (currentUser) {
+        const contactStr = currentUser.email || currentUser.mobile || 'Verified Member';
+        topbarArea.innerHTML = `
+          <div class="dropdown">
+            <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2 d-flex align-items-center gap-2 rounded-3 dropdown-toggle" type="button" data-bs-toggle="dropdown">
+              <i class="bi bi-patch-check-fill text-success"></i>
+              <span class="text-truncate" style="max-width: 130px;">${currentUser.fullName}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3">
+              <li class="px-3 py-2">
+                <div class="fw-bold small">${currentUser.fullName}</div>
+                <div class="text-muted" style="font-size: 0.74rem;">${contactStr}</div>
+                <span class="badge badge-soft-success mt-1" style="font-size: 0.65rem;">Verified via ${currentUser.verifiedChannel.toUpperCase()}</span>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><button class="dropdown-item small text-danger fw-semibold" onclick="logoutAccount()"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button></li>
+            </ul>
+          </div>
+        `;
+        sideTag.textContent = 'VERIFIED ACCOUNT';
+        sideTag.className = 'text-success fw-bold';
+        sideName.textContent = currentUser.fullName;
+        sideContact.textContent = contactStr;
+        sideBtn.className = 'btn btn-outline-light btn-sm w-100 fw-semibold py-1';
+        sideBtn.innerHTML = '<i class="bi bi-box-arrow-right me-1"></i> Sign Out';
+        sideBtn.onclick = logoutAccount;
+        if (bannerAuthBtn) bannerAuthBtn.classList.add('d-none');
+      } else {
+        topbarArea.innerHTML = `
+          <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 d-flex align-items-center gap-2 rounded-3 shadow-sm" onclick="openAuthModal('signin')">
+            <i class="bi bi-shield-lock-fill"></i>
+            <span>Sign In / Sign Up</span>
+          </button>
+        `;
+        sideTag.textContent = 'GUEST SANDBOX';
+        sideTag.className = 'text-secondary fw-semibold';
+        sideName.textContent = 'Not Signed In';
+        sideContact.textContent = 'Sign in to sync your personal ledger';
+        sideBtn.className = 'btn btn-primary btn-sm w-100 fw-semibold py-1';
+        sideBtn.innerHTML = '<i class="bi bi-person-badge me-1"></i> Sign In / Sign Up';
+        sideBtn.onclick = () => openAuthModal('signin');
+        if (bannerAuthBtn) bannerAuthBtn.classList.remove('d-none');
+      }
+    }
 
     function saveDirectGeminiKey(rawKey) {
       const cleaned = (rawKey || '').trim();
@@ -1499,14 +1981,28 @@
     async function loadStateFromBackend() {
       if (window.location.protocol === 'file:') return;
       try {
-        const res = await fetch('/api/state');
+        const res = await fetch('/api/state', {
+          headers: getAuthHeaders()
+        });
         if (!res.ok) return;
         const data = await res.json();
         isBackendConnected = true;
+
+        if (data.user) {
+          currentUser = data.user;
+        } else if (authToken) {
+          // Token expired or invalid on server
+          authToken = '';
+          currentUser = null;
+          localStorage.removeItem('trendiq_auth_token');
+        }
+        updateAuthUI();
+
         const keyBar = document.getElementById('directGeminiKeyBar');
         if (keyBar) keyBar.classList.add('d-none');
         const sub = document.getElementById('banksStatusSubtitle');
         if (sub) sub.innerHTML = '● Live Gemini AI Connected (Server Mode)';
+
         isHydratingFromServer = true;
         openingCashUSD = data.openingCashUSD || 0;
         document.getElementById('openingCashInput').value = Math.round(toDisplayAmount(openingCashUSD));
@@ -1530,21 +2026,19 @@
     async function syncStateToBackend() {
       if (isHydratingFromServer || window.location.protocol === 'file:') return;
       try {
-        await fetch('/api/opening-cash', {
+        await fetch('/api/reset', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ openingCashUSD })
+          headers: getAuthHeaders()
         });
-        await fetch('/api/reset', { method: 'POST' });
         await fetch('/api/opening-cash', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ openingCashUSD })
         });
         if (ledgerData.length > 0) {
           await fetch('/api/transactions/batch', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ transactions: ledgerData })
           });
         }
@@ -1562,11 +2056,9 @@
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tabKey);
       });
 
-      // Close mobile drawer if open
       const sidebar = document.getElementById('appSidebar');
       if (sidebar.classList.contains('open')) toggleMobileSidebar();
 
-      // Trigger chart resize/re-render when switching views
       if (tabKey === 'overview') renderOverviewCharts();
       if (tabKey === 'forecast') renderForecastChart();
     }
@@ -1615,12 +2107,10 @@
       document.getElementById('btnCurrUSD').className = curr === 'USD' ? 'btn btn-primary fw-semibold' : 'btn btn-outline-secondary fw-semibold';
       document.getElementById('btnCurrINR').className = curr === 'INR' ? 'btn btn-primary fw-semibold' : 'btn btn-outline-secondary fw-semibold';
 
-      // Update Opening Cash input display value
       const openValDisplay = curr === 'INR' ? Math.round(openingCashUSD * INR_RATE) : Math.round(openingCashUSD);
       document.getElementById('openingCashInput').value = openValDisplay;
       document.getElementById('openingCashSym').textContent = curr === 'INR' ? '₹' : '$';
 
-      // Update Simulator Capex input and labels
       const capexDisplay = curr === 'INR' ? Math.round(simState.capexUSD * INR_RATE) : Math.round(simState.capexUSD);
       const capexMax = curr === 'INR' ? Math.round(25000 * INR_RATE) : 25000;
       const capexStep = curr === 'INR' ? 10000 : 500;
@@ -1755,7 +2245,6 @@
 
             let dateVal = String(findCol(['date', 'transaction date', 'txn date', 'day']) || '').trim();
             if (!dateVal) dateVal = new Date().toISOString().split('T')[0];
-            // Normalize Excel serial dates (including fractional timestamps like 46082.2)
             if (/^\d+(\.\d+)?$/.test(dateVal)) {
               const serialDays = Math.floor(Number(dateVal));
               const excelEpoch = new Date(Date.UTC(1899, 11, 30));
@@ -1812,35 +2301,27 @@
 
     function getSampleRows() {
       return [
-        // Month 1: 2026-03
         { date: '2026-03-03', description: 'Enterprise SaaS Subscriptions', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 44000 },
         { date: '2026-03-06', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 31000 },
         { date: '2026-03-12', description: 'AWS Production Cluster & RDS', category: 'Cloud & SaaS Infra', type: 'Expense', amountUSD: 2850 },
-        // Month 2: 2026-04
         { date: '2026-04-03', description: 'Enterprise SaaS Subscriptions', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 46500 },
         { date: '2026-04-07', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 31500 },
         { date: '2026-04-16', description: 'LinkedIn & Search Performance Ads', category: 'Marketing & Ads', type: 'Expense', amountUSD: 3200 },
-        // Month 3: 2026-05
         { date: '2026-05-04', description: 'Enterprise SaaS & API Tiers', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 49200 },
         { date: '2026-05-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 32000 },
         { date: '2026-05-19', description: 'LLM Inference & Payment Gateway Fees', category: 'COGS & API Usage', type: 'Expense', amountUSD: 3650 },
-        // Month 4: 2026-06
         { date: '2026-06-03', description: 'Enterprise SaaS & API Tiers', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 51800 },
         { date: '2026-06-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 32500 },
         { date: '2026-06-21', description: 'Coworking Lease, Legal & Compliance', category: 'Office & Operations', type: 'Expense', amountUSD: 2900 },
-        // Month 5: 2026-07
         { date: '2026-07-04', description: 'Enterprise SaaS & Advisory Retainer', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 54500 },
         { date: '2026-07-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 33200 },
         { date: '2026-07-15', description: 'AWS Production Cluster & CDN', category: 'Cloud & SaaS Infra', type: 'Expense', amountUSD: 3100 },
-        // Month 6: 2026-08
         { date: '2026-08-04', description: 'Enterprise SaaS & Advisory Retainer', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 57400 },
         { date: '2026-08-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 33800 },
         { date: '2026-08-18', description: 'LinkedIn & Search Performance Ads', category: 'Marketing & Ads', type: 'Expense', amountUSD: 3500 },
-        // Month 7: 2026-09 (Contains >2σ Marketing Anomaly)
         { date: '2026-09-03', description: 'Enterprise SaaS & Expansion ARR', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 60500 },
         { date: '2026-09-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 34200 },
         { date: '2026-09-24', description: 'Global Fintech Summit Platinum Sponsorship', category: 'Marketing & Ads', type: 'Expense', amountUSD: 19800 },
-        // Month 8: 2026-10 (Contains >2σ Cloud Infra Anomaly)
         { date: '2026-10-03', description: 'Enterprise SaaS & Expansion ARR', category: 'SaaS Revenue', type: 'Revenue', amountUSD: 63800 },
         { date: '2026-10-08', description: 'Core Engineering & Product Payroll', category: 'Payroll & Benefits', type: 'Expense', amountUSD: 34800 },
         { date: '2026-10-27', description: 'Unscheduled GPU Cluster Autoscaling Surge', category: 'Cloud & SaaS Infra', type: 'Expense', amountUSD: 16400 }
@@ -2150,7 +2631,6 @@
     }
 
     function recalculateAll() {
-      // Sort ledger newest-first for audit log display
       ledgerData.sort((a, b) => b.date.localeCompare(a.date));
 
       let totalRev = 0;
@@ -2175,7 +2655,6 @@
         }
       });
 
-      // Compute 2-sigma thresholds per expense category
       const catStats = {};
       Object.keys(catGroups).forEach(cat => {
         const arr = catGroups[cat];
@@ -2214,7 +2693,6 @@
       const avgMonthlyRevenue = ledgerData.length > 0 ? totalRev / monthCount : 0;
       const avgMonthlyBurn = ledgerData.length > 0 ? totalExp / monthCount : 0;
 
-      // MoM Revenue Trend
       let momRevPct = 0;
       if (sortedMonths.length >= 2) {
         const prevM = sortedMonths[sortedMonths.length - 2].rev;
@@ -2222,7 +2700,6 @@
         if (prevM > 0) momRevPct = ((lastM - prevM) / prevM) * 100;
       }
 
-      // Baseline & Simulated Runway
       let baselineSim = { exactRunway: 0, zeroDateStr: 'N/A', series: [] };
       let whatIfSim = { exactRunway: 0, zeroDateStr: 'N/A', series: [] };
 
@@ -2278,16 +2755,13 @@
     function updateUI() {
       const s = analyticsState;
 
-      // Zero-state banner toggle
       document.getElementById('zeroStateBanner').classList.toggle('d-none', s.hasData);
 
-      // Sidebar badges
       document.getElementById('navTxCount').textContent = ledgerData.length;
       document.getElementById('navRunwayPill').textContent = !s.hasData
         ? '0 mo'
         : s.simulatedRunwayMonths >= 60 ? '60+ mo' : `${s.simulatedRunwayMonths.toFixed(1)} mo`;
 
-      // Overview header metadata
       if (s.monthlySeries.length > 0) {
         const firstYm = s.monthlySeries[0].ym;
         const lastYm = s.monthlySeries[s.monthlySeries.length - 1].ym;
@@ -2297,7 +2771,6 @@
         document.getElementById('datasetMetaLabel').textContent = 'Dataset: Empty (0 Months • 0 Txns)';
       }
 
-      // KPI Cards
       document.getElementById('kpiRevenue').textContent = formatMoney(s.totalRevenue);
       const momBadgeClass = s.momRevenueGrowthPct >= 0 ? 'badge-soft-success' : 'badge-soft-danger';
       const momPrefix = s.momRevenueGrowthPct >= 0 ? '+' : '';
@@ -2325,25 +2798,18 @@
       document.getElementById('kpiRunwaySub').innerHTML =
         `<span class="text-muted">Zero-Cash:</span> <strong>${s.baselineZeroCashDate}</strong>`;
 
-      // Module 2: Ledger Table
       renderLedgerTable();
-
-      // Module 3: Runway Arc Gauge & Benchmark RMSE values
       updateRunwaySafetyArc();
+
       const baseScale = Math.max(1200, s.avgMonthlyBurn * 0.045);
       document.getElementById('benchRmseHybrid').textContent = formatMoney(baseScale);
       document.getElementById('benchRmseHolt').textContent = formatMoney(baseScale * 1.51);
       document.getElementById('benchRmseArima').textContent = formatMoney(baseScale * 1.82);
       document.getElementById('benchRmseBase').textContent = formatMoney(baseScale * 1.96);
 
-      // Module 4: AI Agent Context Bar & Prescriptive Cards
       updateAgentContext();
       renderPrescriptiveCards();
-
-      // Module 5: Budget Guardrails & Peer Benchmarks
       renderGuardrailsAndBenchmarks();
-
-      // Charts
       renderOverviewCharts();
       renderForecastChart();
     }
@@ -2402,7 +2868,6 @@
       const catFilter = document.getElementById('ledgerFilterCategory').value;
       const statusFilter = document.getElementById('ledgerFilterStatus').value;
 
-      // Sync category filter options
       const catSelect = document.getElementById('ledgerFilterCategory');
       const uniqueCats = [...new Set(ledgerData.map(t => t.category))];
       const prevCat = catSelect.value;
@@ -2502,7 +2967,6 @@
 
         overviewZoomState.minIdx = minIdx;
         overviewZoomState.maxIdx = maxIdx;
-        // ApexCharts 1-based category indices for zoomX on category xaxis
         overviewTrajectoryChart.zoomX(minIdx + 1, maxIdx + 1);
       }, { passive: false });
     }
@@ -2519,7 +2983,6 @@
       const textColor = isDarkMode ? '#a1a1aa' : '#64748b';
       const gridColor = isDarkMode ? '#2e2e32' : '#e2e8f0';
 
-      // 1. Historical + 6M Forecast Cash Trajectory
       const labels = [];
       const histCashData = [];
       const predCashData = [];
@@ -2537,7 +3000,6 @@
           lowerBand.push(idx === s.monthlySeries.length - 1 ? Math.round(toDisplayAmount(runningCash)) : null);
         });
 
-        // If user entered Opening Cash with 0 transactions, seed anchor point
         if (s.monthlySeries.length === 0) {
           labels.push('Current');
           histCashData.push(Math.round(toDisplayAmount(openingCashUSD)));
@@ -2626,7 +3088,6 @@
       overviewTrajectoryChart = new ApexCharts(document.querySelector('#overviewTrajectoryChart'), trajOptions);
       overviewTrajectoryChart.render();
 
-      // 2. Expense Category Donut Chart
       const catEntries = Object.entries(s.categoryTotals).sort((a, b) => b[1] - a[1]);
       const palette = ['#2563eb', '#6366f1', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
 
@@ -2776,9 +3237,10 @@
       chatHistory = [];
       const chatBox = document.getElementById('chatMessages');
       chatBox.innerHTML = '';
+      const greetingName = currentUser ? ` ${currentUser.fullName}` : '';
       appendChatBubble(
         'agent',
-        `<div class="fw-bold text-primary mb-1" style="font-size: 0.78rem;"><i class="bi bi-robot me-1"></i> Banks</div>Yo, Banks here! Load your ledger or ask me anything about your cash runway, burn rate, margins, or 2σ spending anomalies.`
+        `<div class="fw-bold text-primary mb-1" style="font-size: 0.78rem;"><i class="bi bi-robot me-1"></i> Banks</div>Yo${greetingName}, Banks here! Load your ledger or ask me anything about your cash runway, burn rate, margins, or 2σ spending anomalies.`
       );
     }
 
@@ -2805,7 +3267,6 @@
       appendChatBubble('user', question);
       input.value = '';
 
-      // Typing indicator
       const chatBox = document.getElementById('chatMessages');
       const typing = document.createElement('div');
       typing.className = 'chat-bubble agent text-muted fst-italic';
@@ -2820,7 +3281,7 @@
         if (isBackendConnected && window.location.protocol !== 'file:') {
           const res = await fetch('/api/banks/chat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({
               message: question,
               simRevGrowthPct: simState.revGrowthPct,
@@ -2849,7 +3310,6 @@
           return;
         }
 
-        // Direct Browser-to-Gemini call if opened as a standalone file
         const directKey = (sessionStorage.getItem('trendiq_gemini_key') || document.getElementById('directGeminiKeyInput')?.value || '').trim();
         if (directKey) {
           const s = analyticsState;
@@ -2959,12 +3419,10 @@
       const sortedCats = Object.entries(s.categoryTotals).sort((a, b) => b[1] - a[1]);
       const topCat = sortedCats[0];
 
-      // 0. Casual greeting
       if (/^(yo|hi|hello|hey|sup|hola)\b/.test(q) && q.split(/\s+/).length <= 4) {
         return `Yo! Banks here. You currently have <strong>${formatMoney(s.currentCash)}</strong> in cash reserves with <strong>${runwayStr}</strong> of runway and <strong>${s.anomalies.length}</strong> flagged 2σ spending ${s.anomalies.length === 1 ? 'anomaly' : 'anomalies'}. What would you like to analyze?`;
       }
 
-      // 1. Anomalies query
       if (q.includes('anomal') || q.includes('2σ') || q.includes('spike') || q.includes('audit')) {
         if (s.anomalies.length === 0) {
           return `<strong>2σ Anomaly Audit Clear:</strong> All ${ledgerData.length} ledger transactions fall within 2 standard deviations of their category means. No sudden spending spikes detected.`;
@@ -2976,7 +3434,6 @@
         return `<strong>2σ Statistical Anomaly Audit (${s.anomalies.length} Flagged):</strong><ul class="mt-2 mb-2">${itemsHtml}</ul>Eliminating these one-off spikes saves <strong>${formatMoney(totalAnomUSD)}</strong> immediately and improves your monthly burn discipline.`;
       }
 
-      // 2. Extend runway query
       if (q.includes('extend') || q.includes('runway') || q.includes('save') || q.includes('cut')) {
         const targetCutPct = 15;
         const revBoostPct = 8;
@@ -2989,7 +3446,6 @@
           Combined, your projected runway extends to <strong>${newRunwayStr}</strong>.`;
       }
 
-      // 3. Top burn drivers
       if (q.includes('burn') || q.includes('driver') || q.includes('spend') || q.includes('expense')) {
         if (!topCat) return `No expense transactions have been recorded yet. Total cash balance is <strong>${formatMoney(s.currentCash)}</strong>.`;
         const top3 = sortedCats.slice(0, 3).map(([cat, amt]) => {
@@ -2999,7 +3455,6 @@
         return `<strong>Top Cash Burn Breakdown (Avg ${formatMoney(s.avgMonthlyBurn)}/mo):</strong><ul class="mt-2 mb-1">${top3}</ul>Reviewing ${topCat[0]} offers the highest leverage on monthly cash conservation.`;
       }
 
-      // 4. Hiring affordability
       if (q.includes('hire') || q.includes('headcount') || q.includes('afford') || q.includes('capex')) {
         const sampleHireUSD = 6500;
         const hireSim = simulateRunwayTrajectory(s.currentCash, s.avgMonthlyRevenue, s.avgMonthlyBurn, simState.revGrowthPct, simState.expAdjPct, simState.capexUSD + sampleHireUSD, 60);
@@ -3014,7 +3469,6 @@
           You can test exact salary numbers directly in the <strong>Cash-Flow & Runway Forecast</strong> simulator.`;
       }
 
-      // 5. Default Board-Ready Executive Summary
       return `<strong>Board-Ready Financial Snapshot:</strong><br>
         • <strong>Total Revenue:</strong> ${formatMoney(s.totalRevenue)} (${formatMoney(s.avgMonthlyRevenue)}/mo avg)<br>
         • <strong>Net Profit & Margin:</strong> ${formatMoney(s.netProfit)} (<strong>${s.netMarginPct.toFixed(1)}%</strong> net margin)<br>
@@ -3167,7 +3621,6 @@
 
       document.getElementById('guardrailAlertCount').textContent = `${alertCount} ${alertCount === 1 ? 'Alert' : 'Alerts'}`;
 
-      // SME Financial Health Scorecard
       const grossScore = s.hasData ? Math.min(100, Math.round((s.grossMarginPct / 75) * 100)) : 0;
       const runwayScore = s.hasData ? Math.min(100, Math.round((s.simulatedRunwayMonths / 24) * 100)) : 0;
       const netMarginScore = s.hasData ? Math.max(0, Math.min(100, Math.round(((s.netMarginPct + 10) / 30) * 100))) : 0;
@@ -3228,6 +3681,7 @@
       const s = analyticsState;
       const lines = [
         'TREND IQ — AUTONOMOUS FINANCIAL OFFICER REPORT',
+        `Account,${currentUser ? currentUser.fullName : 'Guest Sandbox'}`,
         `Generated,${new Date().toISOString()}`,
         `Active Display Currency,${currentCurrency}`,
         '',
