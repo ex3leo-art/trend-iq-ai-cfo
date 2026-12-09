@@ -308,6 +308,66 @@ def dispatch_email_verification(
             "Add a free BREVO_API_KEY or RESEND_API_KEY in Render Environment Variables to send emails over HTTPS."
         )
     return False, f"Gmail SMTP error: {last_err}"
+
+
+def auth_request_otp(
+    mode: str,
+    email: str,
+    full_name: str = "",
+    base_url: str = "",
+) -> dict:
+    clean_mode = "signup" if str(mode).lower() == "signup" else "signin"
+    norm_email = normalize_email(email)
+    err = validate_email(norm_email)
+    if err:
+        raise ValueError(err)
+
+    store = load_store()
+    users = store.setdefault("users", {})
+    existing_user = next((u for u in users.values() if u.get("email") == norm_email), None)
+
+    if clean_mode == "signup":
+        if not (full_name or "").strip():
+            raise ValueError("Please enter your Full Name or Company Name to create an account.")
+        if existing_user:
+            raise ValueError("An account with this email already exists. Please switch to Sign In.")
+    else:
+        if not existing_user:
+            raise ValueError("No account found with this email. Please switch to Create Account (Sign Up).")
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    magic_token = secrets.token_urlsafe(24)
+    recipient_name = (full_name or "").strip() or (existing_user.get("fullName") if existing_user else "Founder")
+
+    delivered, delivery_err = dispatch_email_verification(
+        to_email=norm_email,
+        otp_code=otp_code,
+        magic_token=magic_token,
+        full_name=recipient_name,
+        base_url=base_url,
+    )
+    if not delivered:
+        raise ValueError(delivery_err or "Failed to send verification email.")
+
+    challenge_key = f"email:{norm_email}"
+    store.setdefault("otp_challenges", {})[challenge_key] = {
+        "mode": clean_mode,
+        "email": norm_email,
+        "full_name": recipient_name,
+        "otp": otp_code,
+        "magic_token": magic_token,
+        "expires_at": time.time() + 300,
+    }
+    save_store(store)
+
+    return {
+        "status": "otp_sent",
+        "email": norm_email,
+        "maskedTarget": mask_email(norm_email),
+        "expiresInSeconds": 300,
+    }
+
+
 def auth_verify_otp(
     email: str = "",
     otp: str = "",
