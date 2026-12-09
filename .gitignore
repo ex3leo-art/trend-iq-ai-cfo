@@ -1,0 +1,4 @@
+api_key.txt
+.env
+trend_iq_data.json
+__pycache__/
