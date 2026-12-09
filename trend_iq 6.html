@@ -574,9 +574,9 @@
         <span class="badge bg-success" style="font-size: 0.65rem;">Online</span>
       </div>
       <div class="text-white fw-semibold small text-truncate" id="sidebarAccountName">Not Signed In</div>
-      <div class="text-secondary text-truncate mb-2" style="font-size: 0.72rem;" id="sidebarAccountContact">Sign in to sync your personal ledger</div>
+      <div class="text-secondary text-truncate mb-2" style="font-size: 0.72rem;" id="sidebarAccountContact">Sign in with email to save your ledger</div>
       <button class="btn btn-primary btn-sm w-100 fw-semibold py-1" id="sidebarAuthBtn" onclick="openAuthModal('signin')">
-        <i class="bi bi-person-badge me-1"></i> Sign In / Sign Up
+        <i class="bi bi-envelope-check me-1"></i> Sign In / Sign Up
       </button>
     </div>
   </aside>
@@ -634,7 +634,7 @@
             <span class="badge badge-soft-primary mb-2 px-2 py-1">ZERO-STATE WORKSPACE READY</span>
             <h5 class="fw-bold mb-1">Welcome to TREND IQ — Your Autonomous AI CFO</h5>
             <p class="text-muted small mb-0">
-              Sign in with Email or Mobile OTP to save your personal ledger in the cloud, upload a CSV/Excel file, or load an instant 8-month demo dataset.
+              Sign in with Email Verification to save your personal ledger in the cloud, upload a CSV/Excel file, or load an instant 8-month demo dataset.
             </p>
           </div>
           <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
@@ -1228,7 +1228,7 @@
   <input type="file" id="ledgerFileInput" class="d-none" accept=".csv,.xlsx,.xls" onchange="handleFileSelected(event)">
 
   <!-- =======================================================================
-       MODAL 0: SIGN UP & SIGN IN WITH EMAIL / MOBILE OTP VERIFICATION
+       MODAL 0: SIGN UP & SIGN IN WITH EMAIL VERIFICATION (OTP + MAGIC LINK)
        ======================================================================= -->
   <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -1236,11 +1236,11 @@
         <div class="modal-header border-0 pb-0 pt-4 px-4">
           <div class="d-flex align-items-center gap-2">
             <div class="brand-logo" style="width: 36px; height: 36px; font-size: 1rem;">
-              <i class="bi bi-shield-check"></i>
+              <i class="bi bi-envelope-check"></i>
             </div>
             <div>
               <h5 class="modal-title fw-bold mb-0" id="authModalTitle">Sign In to TREND IQ</h5>
-              <div class="text-muted" style="font-size: 0.74rem;">Passwordless OTP & Email Verification Security</div>
+              <div class="text-muted" style="font-size: 0.74rem;">Passwordless Email OTP & Verification Link Security</div>
             </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -1256,7 +1256,7 @@
           <!-- Error / Info Banner -->
           <div id="authAlertBox" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
 
-          <!-- STEP 1: ENTER EMAIL OR MOBILE NUMBER -->
+          <!-- STEP 1: ENTER EMAIL ADDRESS -->
           <div id="authStep1">
             <!-- Full Name (Shown only during Sign Up) -->
             <div class="mb-3 d-none" id="authFullNameGroup">
@@ -1264,61 +1264,34 @@
               <input type="text" class="form-control" id="authFullNameInput" placeholder="e.g., Sujith K • Acme Labs">
             </div>
 
-            <!-- Channel Selector: Email vs Mobile -->
-            <label class="form-label small fw-semibold">Verify Using</label>
-            <div class="btn-group w-100 mb-3" role="group">
-              <button type="button" class="btn btn-primary btn-sm fw-semibold py-2" id="btnChannelEmail" onclick="setAuthChannel('email')">
-                <i class="bi bi-envelope-fill me-1"></i> Email Address
-              </button>
-              <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold py-2" id="btnChannelMobile" onclick="setAuthChannel('mobile')">
-                <i class="bi bi-phone-fill me-1"></i> Mobile Number (SMS)
-              </button>
-            </div>
-
             <!-- Email Input -->
-            <div class="mb-3" id="authEmailGroup">
+            <div class="mb-3">
               <label class="form-label small fw-semibold">Email Address</label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-envelope"></i></span>
                 <input type="email" class="form-control" id="authEmailInput" placeholder="founder@company.com">
               </div>
-              <div class="form-text" style="font-size: 0.74rem;">We will send a 6-digit OTP and a 1-click verification link to your email.</div>
-            </div>
-
-            <!-- Mobile Input -->
-            <div class="mb-3 d-none" id="authMobileGroup">
-              <label class="form-label small fw-semibold">Mobile Number</label>
-              <div class="input-group">
-                <select class="form-select" id="authCountryCode" style="max-width: 105px;">
-                  <option value="+91" selected>+91 (IN)</option>
-                  <option value="+1">+1 (US)</option>
-                  <option value="+44">+44 (UK)</option>
-                  <option value="+971">+971 (AE)</option>
-                  <option value="+65">+65 (SG)</option>
-                </select>
-                <input type="tel" class="form-control" id="authMobileInput" placeholder="9876543210">
-              </div>
-              <div class="form-text" style="font-size: 0.74rem;">We will send a 6-digit SMS OTP to verify your mobile number.</div>
+              <div class="form-text" style="font-size: 0.74rem;">We will send a 6-digit OTP and a 1-click verification link directly to your inbox.</div>
             </div>
 
             <button type="button" class="btn btn-primary w-100 fw-semibold py-2 mt-1" id="btnSendOtp" onclick="submitRequestOtp()">
-              <i class="bi bi-send-check-fill me-1"></i> Send Verification OTP
+              <i class="bi bi-send-check-fill me-1"></i> Send Verification Email
             </button>
           </div>
 
-          <!-- STEP 2: VERIFY 6-DIGIT OTP OR MAGIC LINK -->
+          <!-- STEP 2: VERIFY 6-DIGIT EMAIL OTP OR CLICK LINK IN GMAIL -->
           <div id="authStep2" class="d-none">
             <div class="subtle-box p-3 mb-3 text-center">
-              <div class="small text-muted">Verification code sent via <strong id="otpChannelLabel">Email</strong> to</div>
+              <div class="small text-muted">Verification email sent to</div>
               <div class="fw-bold text-primary" id="otpMaskedTarget">fo***@company.com</div>
-              <div class="text-muted mt-1" style="font-size: 0.74rem;" id="otpInboxHint">Check your inbox (and Spam/Promotions folder) for your 6-digit code.</div>
+              <div class="text-muted mt-1" style="font-size: 0.74rem;">Check your inbox (and Spam/Promotions folder) for your 6-digit OTP or click the verification button inside the email.</div>
               <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-decoration-none" style="font-size: 0.75rem;" onclick="backToAuthStep1()">
-                <i class="bi bi-pencil-square me-1"></i> Change Email / Mobile
+                <i class="bi bi-pencil-square me-1"></i> Change Email Address
               </button>
             </div>
 
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Enter 6-Digit Verification OTP</label>
+              <label class="form-label small fw-semibold">Enter 6-Digit Email OTP</label>
               <input type="text" class="form-control otp-code-input" id="authOtpInput" maxlength="6" inputmode="numeric" placeholder="••••••" oninput="this.value = this.value.replace(/\D/g, '')">
             </div>
 
@@ -1328,7 +1301,7 @@
 
             <div class="d-flex justify-content-between align-items-center small text-muted mt-2">
               <span id="otpCountdownText">Expires in 05:00</span>
-              <button type="button" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none" id="btnResendOtp" onclick="submitRequestOtp()">Resend OTP</button>
+              <button type="button" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none" id="btnResendOtp" onclick="submitRequestOtp()">Resend Email</button>
             </div>
           </div>
 
@@ -1520,21 +1493,18 @@
 
   <script>
     /* =========================================================================
-       1. APPLICATION STATE & AUTHENTICATION STATE
+       1. APPLICATION STATE & EMAIL AUTHENTICATION STATE
        ========================================================================= */
     const INR_RATE = 83.0;
     let currentCurrency = 'USD';
     let isDarkMode = false;
 
-    // Auth state
+    // Email Auth state
     let authToken = localStorage.getItem('trendiq_auth_token') || '';
     let currentUser = null;
     let authFormState = {
       mode: 'signin',
-      channel: 'email',
-      lastIdentifier: '',
-      magicToken: '',
-      sandboxOtp: '',
+      lastEmail: '',
       timerInterval: null
     };
 
@@ -1589,7 +1559,7 @@
     let overviewZoomState = { totalPoints: 0, minIdx: 0, maxIdx: 0 };
 
     /* =========================================================================
-       2. INITIALIZATION, AUTH VERIFICATION & BACKEND SYNC
+       2. INITIALIZATION, EMAIL AUTH VERIFICATION & BACKEND SYNC
        ========================================================================= */
     let isHydratingFromServer = false;
     let isBackendConnected = false;
@@ -1615,7 +1585,7 @@
       resetChat();
       recalculateAll();
 
-      // Check if visitor arrived via an email verification magic link (?verify_token=...)
+      // Check if visitor arrived via a 1-click email verification link (?verify_token=...)
       const urlParams = new URLSearchParams(window.location.search);
       const verifyTokenParam = urlParams.get('verify_token');
       if (verifyTokenParam) {
@@ -1641,19 +1611,6 @@
         ? 'Create Your TREND IQ Account'
         : 'Sign In to TREND IQ';
       document.getElementById('authFullNameGroup').classList.toggle('d-none', mode !== 'signup');
-      hideAuthAlert();
-    }
-
-    function setAuthChannel(channel) {
-      authFormState.channel = channel;
-      document.getElementById('btnChannelEmail').className = channel === 'email'
-        ? 'btn btn-primary btn-sm fw-semibold py-2'
-        : 'btn btn-outline-secondary btn-sm fw-semibold py-2';
-      document.getElementById('btnChannelMobile').className = channel === 'mobile'
-        ? 'btn btn-primary btn-sm fw-semibold py-2'
-        : 'btn btn-outline-secondary btn-sm fw-semibold py-2';
-      document.getElementById('authEmailGroup').classList.toggle('d-none', channel !== 'email');
-      document.getElementById('authMobileGroup').classList.toggle('d-none', channel !== 'mobile');
       hideAuthAlert();
     }
 
@@ -1684,7 +1641,7 @@
       const renderTick = () => {
         const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
         const secs = String(remaining % 60).padStart(2, '0');
-        el.textContent = remaining > 0 ? `Expires in ${mins}:${secs}` : 'OTP Expired — click Resend';
+        el.textContent = remaining > 0 ? `Expires in ${mins}:${secs}` : 'OTP Expired — click Resend Email';
         if (remaining <= 0) clearInterval(authFormState.timerInterval);
         remaining--;
       };
@@ -1694,97 +1651,51 @@
 
     async function submitRequestOtp() {
       hideAuthAlert();
-      const channel = authFormState.channel;
       const fullName = document.getElementById('authFullNameInput').value.trim();
-      let identifier = '';
+      const email = document.getElementById('authEmailInput').value.trim();
 
-      if (channel === 'email') {
-        identifier = document.getElementById('authEmailInput').value.trim();
-      } else {
-        const cc = document.getElementById('authCountryCode').value;
-        const num = document.getElementById('authMobileInput').value.trim();
-        identifier = num.startsWith('+') ? num : `${cc}${num}`;
+      if (!email) {
+        showAuthAlert('Please enter your email address.');
+        return;
       }
 
-      if (!identifier) {
-        showAuthAlert(`Please enter your ${channel === 'email' ? 'email address' : 'mobile number'}.`);
+      if (window.location.protocol === 'file:') {
+        showAuthAlert('Please open TREND IQ via your live server URL (http://localhost:8000 or Render URL) to send verification emails.');
         return;
       }
 
       const btn = document.getElementById('btnSendOtp');
       const origHtml = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending Verification...';
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending Email...';
 
       try {
-        // Standalone file:// fallback if opened without server
-        if (window.location.protocol === 'file:') {
-          const code = String(Math.floor(100000 + Math.random() * 900000));
-          authFormState.lastIdentifier = identifier;
-          authFormState.sandboxOtp = code;
-          authFormState.magicToken = 'local_' + code;
-          showOtpVerificationStep({
-            channel,
-            maskedTarget: identifier,
-            deliveryMode: 'sandbox_preview',
-            sandboxOtp: code,
-            expiresInSeconds: 300
-          });
-          return;
-        }
-
         const res = await fetch('/api/auth/request-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             mode: authFormState.mode,
-            channel,
-            identifier,
+            email,
             fullName,
             baseUrl: window.location.origin
           })
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.detail || 'Could not send verification code.');
+          throw new Error(data.detail || 'Could not send verification email.');
         }
 
-        authFormState.lastIdentifier = data.identifier || identifier;
-        authFormState.magicToken = data.magicToken || '';
-        authFormState.sandboxOtp = data.sandboxOtp || '';
-        showOtpVerificationStep(data);
+        authFormState.lastEmail = data.email || email;
+        document.getElementById('authStep1').classList.add('d-none');
+        document.getElementById('authStep2').classList.remove('d-none');
+        document.getElementById('otpMaskedTarget').textContent = data.maskedTarget;
+        startOtpCountdown(data.expiresInSeconds || 300);
+        document.getElementById('authOtpInput').focus();
       } catch (err) {
-        showAuthAlert(err.message || 'Verification request failed.');
+        showAuthAlert(err.message || 'Verification email request failed.');
       } finally {
         btn.disabled = false;
         btn.innerHTML = origHtml;
-      }
-    }
-
-    function showOtpVerificationStep(data) {
-      document.getElementById('authStep1').classList.add('d-none');
-      document.getElementById('authStep2').classList.remove('d-none');
-      document.getElementById('otpChannelLabel').textContent = data.channel === 'email' ? 'Email' : 'Mobile SMS';
-      document.getElementById('otpMaskedTarget').textContent = data.maskedTarget;
-
-      const magicBtn = document.getElementById('btnMagicLinkVerify');
-      magicBtn.classList.toggle('d-none', data.channel !== 'email');
-
-      const sandboxBox = document.getElementById('sandboxOtpNotice');
-      if (data.sandboxOtp) {
-        document.getElementById('sandboxOtpCode').textContent = data.sandboxOtp;
-        sandboxBox.classList.remove('d-none');
-      } else {
-        sandboxBox.classList.add('d-none');
-      }
-
-      startOtpCountdown(data.expiresInSeconds || 300);
-      document.getElementById('authOtpInput').focus();
-    }
-
-    function autoFillSandboxOtp() {
-      if (authFormState.sandboxOtp) {
-        document.getElementById('authOtpInput').value = authFormState.sandboxOtp;
       }
     }
 
@@ -1792,65 +1703,7 @@
       hideAuthAlert();
       const otp = document.getElementById('authOtpInput').value.trim();
       if (otp.length !== 6) {
-        showAuthAlert('Please enter the 6-digit verification OTP.');
-        return;
-      }
-
-      const btn = document.getElementById('btnVerifyOtp');
-      const origHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verifying...';
-
-      try {
-        if (window.location.protocol === 'file:') {
-          showAuthAlert('Please open TREND IQ via your server URL (http://localhost:8000 or Render URL) to send real Email/SMS OTPs.');
-          return;
-        }
-
-        const res = await fetch('/api/auth/request-otp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: authFormState.mode,
-            channel,
-            identifier,
-            fullName,
-            baseUrl: window.location.origin
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || 'Could not send verification code.');
-        }
-
-        authFormState.lastIdentifier = data.identifier || identifier;
-        showOtpVerificationStep(data);
-      } catch (err) {
-        showAuthAlert(err.message || 'Verification request failed.');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-      }
-    }
-
-    function showOtpVerificationStep(data) {
-      document.getElementById('authStep1').classList.add('d-none');
-      document.getElementById('authStep2').classList.remove('d-none');
-      document.getElementById('otpChannelLabel').textContent = data.channel === 'email' ? 'Email' : 'Mobile SMS';
-      document.getElementById('otpMaskedTarget').textContent = data.maskedTarget;
-      document.getElementById('otpInboxHint').textContent = data.channel === 'email'
-        ? 'Check your Gmail inbox (and Spam folder) for your 6-digit OTP or verification link.'
-        : 'Check your mobile phone SMS messages for your 6-digit OTP.';
-
-      startOtpCountdown(data.expiresInSeconds || 300);
-      document.getElementById('authOtpInput').focus();
-    }
-
-    async function submitVerifyOtp() {
-      hideAuthAlert();
-      const otp = document.getElementById('authOtpInput').value.trim();
-      if (otp.length !== 6) {
-        showAuthAlert('Please enter the 6-digit verification OTP.');
+        showAuthAlert('Please enter the 6-digit verification code from your email.');
         return;
       }
 
@@ -1864,8 +1717,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            channel: authFormState.channel,
-            identifier: authFormState.lastIdentifier,
+            email: authFormState.lastEmail,
             otp
           })
         });
@@ -1883,18 +1735,9 @@
       }
     }
 
-    async function submitVerifyMagicLink() {
-      if (!authFormState.magicToken) return;
-      await verifyViaMagicTokenDirect(authFormState.magicToken);
-    }
-
     async function verifyViaMagicTokenDirect(tokenStr) {
       try {
-        if (window.location.protocol === 'file:') {
-          autoFillSandboxOtp();
-          await submitVerifyOtp();
-          return;
-        }
+        if (window.location.protocol === 'file:') return;
         const res = await fetch('/api/auth/verify-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1955,7 +1798,7 @@
       const bannerAuthBtn = document.getElementById('bannerAuthBtn');
 
       if (currentUser) {
-        const contactStr = currentUser.email || currentUser.mobile || 'Verified Member';
+        const contactStr = currentUser.email || 'Verified Member';
         topbarArea.innerHTML = `
           <div class="dropdown">
             <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2 d-flex align-items-center gap-2 rounded-3 dropdown-toggle" type="button" data-bs-toggle="dropdown">
@@ -1966,7 +1809,7 @@
               <li class="px-3 py-2">
                 <div class="fw-bold small">${currentUser.fullName}</div>
                 <div class="text-muted" style="font-size: 0.74rem;">${contactStr}</div>
-                <span class="badge badge-soft-success mt-1" style="font-size: 0.65rem;">Verified via ${currentUser.verifiedChannel.toUpperCase()}</span>
+                <span class="badge badge-soft-success mt-1" style="font-size: 0.65rem;">Email Verified</span>
               </li>
               <li><hr class="dropdown-divider"></li>
               <li><button class="dropdown-item small text-danger fw-semibold" onclick="logoutAccount()"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button></li>
@@ -1991,9 +1834,9 @@
         sideTag.textContent = 'GUEST SANDBOX';
         sideTag.className = 'text-secondary fw-semibold';
         sideName.textContent = 'Not Signed In';
-        sideContact.textContent = 'Sign in to sync your personal ledger';
+        sideContact.textContent = 'Sign in with email to save your ledger';
         sideBtn.className = 'btn btn-primary btn-sm w-100 fw-semibold py-1';
-        sideBtn.innerHTML = '<i class="bi bi-person-badge me-1"></i> Sign In / Sign Up';
+        sideBtn.innerHTML = '<i class="bi bi-envelope-check me-1"></i> Sign In / Sign Up';
         sideBtn.onclick = () => openAuthModal('signin');
         if (bannerAuthBtn) bannerAuthBtn.classList.remove('d-none');
       }
@@ -2025,7 +1868,6 @@
         if (data.user) {
           currentUser = data.user;
         } else if (authToken) {
-          // Token expired or invalid on server
           authToken = '';
           currentUser = null;
           localStorage.removeItem('trendiq_auth_token');
