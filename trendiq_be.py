@@ -19,12 +19,14 @@ DATA_FILE = BASE_DIR / "trend_iq_data.json"
 API_KEY_FILE = BASE_DIR / "api_key.txt"
 INR_RATE = 83.0
 
-# Email Verification Credentials (Gmail SMTP or Brevo API)
+# Email Verification Credentials (HTTPS APIs for Render Free Tier, or SMTP)
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "").strip()
 SMTP_PASS = os.getenv("SMTP_PASS", "").replace(" ", "").strip()
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+GMAIL_WEBHOOK_URL = os.getenv("GMAIL_WEBHOOK_URL", "").strip()
 
 try:
     from fastapi import FastAPI, Header, HTTPException
@@ -169,6 +171,15 @@ def dispatch_email_verification(
     base_url: str,
 ) -> tuple[bool, str]:
     verify_link = f"{base_url.rstrip('/')}/?verify_token={magic_token}" if base_url else ""
+    subject = f"{otp_code} is your TREND IQ Verification Code"
+    plain_body = (
+        f"Hi {full_name or 'Founder'},\n\n"
+        f"Your TREND IQ one-time verification code is: {otp_code}\n"
+        f"This code expires in 5 minutes.\n"
+    )
+    if verify_link:
+        plain_body += f"\nOr click this direct verification link to sign in:\n{verify_link}\n"
+
     html_body = f"""
     <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
       <h2 style="color:#1e3a8a;margin-top:0;">TREND IQ — Email Verification</h2>
@@ -182,14 +193,16 @@ def dispatch_email_verification(
     </div>
     """
 
-    # Option 1: Brevo HTTP Email API (HTTPS port 443)
-    if BREVO_API_KEY and SMTP_USER:
+    # Option 1: Brevo HTTP Email API (HTTPS port 443 — works on Render Free Tier)
+    if BREVO_API_KEY:
+        sender_email = SMTP_USER or to_email
         try:
             payload = json.dumps({
-                "sender": {"name": "TREND IQ Security", "email": SMTP_USER},
+                "sender": {"name": "TREND IQ Security", "email": sender_email},
                 "to": [{"email": to_email, "name": full_name or "Founder"}],
-                "subject": f"{otp_code} is your TREND IQ Verification Code",
+                "subject": subject,
                 "htmlContent": html_body,
+                "textContent": plain_body,
             }).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.brevo.com/v3/smtp/email",
@@ -197,29 +210,74 @@ def dispatch_email_verification(
                 headers={
                     "api-key": BREVO_API_KEY,
                     "Content-Type": "application/json",
+                    "Accept": "application/json",
                 },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if 200 <= resp.status < 300:
                     return True, ""
+        except urllib.error.HTTPError as http_err:
+            err_detail = http_err.read().decode("utf-8", errors="ignore")
+            return False, f"Brevo API error ({http_err.code}): {err_detail}"
         except Exception as exc:
-            print(f"[Auth Warning] Brevo API failed: {exc}")
+            return False, f"Brevo connection error: {exc}"
 
-    # Option 2: Gmail / Standard SMTP (tries STARTTLS 587 first, then SSL 465)
+    # Option 2: Resend HTTP Email API (HTTPS port 443 — works on Render Free Tier)
+    if RESEND_API_KEY:
+        try:
+            payload = json.dumps({
+                "from": "TREND IQ Security <onboarding@resend.dev>",
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+                "text": plain_body,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, ""
+        except urllib.error.HTTPError as http_err:
+            err_detail = http_err.read().decode("utf-8", errors="ignore")
+            return False, f"Resend API error ({http_err.code}): {err_detail}"
+        except Exception as exc:
+            return False, f"Resend connection error: {exc}"
+
+    # Option 3: Custom HTTPS Webhook Bridge (e.g., Google Apps Script Gmail sender)
+    if GMAIL_WEBHOOK_URL:
+        try:
+            payload = json.dumps({
+                "to": to_email,
+                "subject": subject,
+                "html": html_body,
+                "text": plain_body,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                GMAIL_WEBHOOK_URL,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, ""
+        except Exception as exc:
+            return False, f"Email webhook error: {exc}"
+
+    # Option 4: Direct SMTP (works locally or on paid instances; blocked on Render free tier)
     if not (SMTP_USER and SMTP_PASS):
-        return False, "Email delivery is not configured yet. Add SMTP_USER and SMTP_PASS (Gmail App Password) in Render Environment Variables."
-
-    plain_body = (
-        f"Hi {full_name or 'Founder'},\n\n"
-        f"Your TREND IQ one-time verification code is: {otp_code}\n"
-        f"This code expires in 5 minutes.\n"
-    )
-    if verify_link:
-        plain_body += f"\nOr click this direct verification link to sign in:\n{verify_link}\n"
+        return False, "Add BREVO_API_KEY or RESEND_API_KEY in Render Environment Variables to send verification emails over HTTPS."
 
     msg = EmailMessage()
-    msg["Subject"] = f"{otp_code} is your TREND IQ Verification Code"
+    msg["Subject"] = subject
     msg["From"] = f"TREND IQ Security <{SMTP_USER}>"
     msg["To"] = to_email
     msg.set_content(plain_body)
@@ -244,68 +302,12 @@ def dispatch_email_verification(
             last_err = str(exc)
             print(f"[Auth Warning] SMTP port {port} failed: {exc}")
 
-    return False, f"Gmail SMTP error: {last_err}. Make sure you used a 16-character Google App Password."
-
-
-def auth_request_otp(
-    mode: str,
-    email: str,
-    full_name: str = "",
-    base_url: str = "",
-) -> dict:
-    mode = (mode or "signin").strip().lower()
-    norm_email = normalize_email(email)
-
-    err = validate_email(norm_email)
-    if err:
-        raise ValueError(err)
-
-    store = load_store()
-    users = store.setdefault("users", {})
-    existing_user = next(
-        (u for u in users.values() if u.get("email") == norm_email),
-        None,
-    )
-
-    if mode == "signin" and not existing_user:
-        raise ValueError("No account found for this email. Please switch to Create Account (Sign Up) first.")
-    if mode == "signup" and existing_user:
-        raise ValueError("An account already exists for this email. Please switch to Sign In.")
-
-    otp_code = f"{secrets.randbelow(900000) + 100000}"
-    magic_token = secrets.token_urlsafe(24)
-    expires_at = time.time() + 300  # 5 minutes
-
-    sent_live, delivery_err = dispatch_email_verification(
-        norm_email,
-        otp_code,
-        magic_token,
-        full_name or (existing_user.get("fullName") if existing_user else "Founder"),
-        base_url,
-    )
-
-    if not sent_live:
-        raise ValueError(delivery_err)
-
-    challenge_key = f"email:{norm_email}"
-    store.setdefault("otp_challenges", {})[challenge_key] = {
-        "mode": mode,
-        "email": norm_email,
-        "full_name": (full_name or "").strip(),
-        "otp": otp_code,
-        "magic_token": magic_token,
-        "expires_at": expires_at,
-    }
-    save_store(store)
-
-    return {
-        "status": "otp_sent",
-        "email": norm_email,
-        "maskedTarget": mask_email(norm_email),
-        "expiresInSeconds": 300,
-    }
-
-
+    if "101" in last_err or "unreachable" in last_err.lower() or "timed out" in last_err.lower():
+        return False, (
+            "Render's free tier blocks outbound SMTP ports (587/465). "
+            "Add a free BREVO_API_KEY or RESEND_API_KEY in Render Environment Variables to send emails over HTTPS."
+        )
+    return False, f"Gmail SMTP error: {last_err}"
 def auth_verify_otp(
     email: str = "",
     otp: str = "",
