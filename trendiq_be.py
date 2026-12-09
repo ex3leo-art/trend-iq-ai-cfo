@@ -1,25 +1,32 @@
 """
-TREND IQ — Autonomous Financial Officer (Full-Stack Backend & Real AI Server)
------------------------------------------------------------------------------
+TREND IQ — Autonomous Financial Officer (Full-Stack Backend, Auth & Real AI Server)
+-----------------------------------------------------------------------------------
 Features:
 1. Serves your frontend HTML file directly at http://localhost:8000/
-2. Pure-Python JSON persistence (trend_iq_data.json) — zero blocked DLLs
-3. Deterministic 2-Sigma (2σ) statistical anomaly detection
-4. Real AI Copilot ("Banks") powered by Google Gemini API with grounded ledger context
+2. Email & Mobile Sign Up / Sign In with 6-digit OTP & Verification Link support
+3. Per-user isolated financial workspaces stored in pure-Python JSON (trend_iq_data.json)
+4. Deterministic 2-Sigma (2σ) statistical anomaly detection
+5. Real AI Copilot ("Banks") powered by Google Gemini API with grounded ledger context
 """
 
 import os
+import re
 import json
 import math
+import time
+import smtplib
+import secrets
 import urllib.request
+import urllib.parse
 import urllib.error
+from email.message import EmailMessage
 from datetime import datetime
 from typing import List, Optional
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 try:
-    from fastapi import FastAPI, HTTPException
+    from fastapi import FastAPI, HTTPException, Header
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import FileResponse, HTMLResponse
     from pydantic import BaseModel
@@ -33,6 +40,17 @@ except ImportError:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.getenv("DATA_PATH", os.path.join(BASE_DIR, "trend_iq_data.json"))
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+# Optional Live Email (SMTP) & SMS (Twilio / Fast2SMS) Credentials
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
+
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+FAST2SMS_API_KEY = os.getenv("FAST2SMS_API_KEY", "").strip()
 
 
 def resolve_frontend_file() -> str:
@@ -64,11 +82,17 @@ def get_gemini_api_key() -> str:
 
 
 # ---------------------------------------------------------------------------
-# 2. PURE-PYTHON JSON DATA STORE (Zero-DLL / Windows App Control Safe)
+# 2. PURE-PYTHON MULTI-USER JSON DATA STORE
 # ---------------------------------------------------------------------------
 def load_store() -> dict:
     if not os.path.exists(DATA_PATH):
-        default_data = {"opening_cash_usd": 0.0, "transactions": []}
+        default_data = {
+            "opening_cash_usd": 0.0,
+            "transactions": [],
+            "users": {},
+            "sessions": {},
+            "otp_challenges": {},
+        }
         save_store(default_data)
         return default_data
     try:
@@ -77,9 +101,18 @@ def load_store() -> dict:
             return {
                 "opening_cash_usd": float(data.get("opening_cash_usd", 0.0)),
                 "transactions": list(data.get("transactions", [])),
+                "users": dict(data.get("users", {})),
+                "sessions": dict(data.get("sessions", {})),
+                "otp_challenges": dict(data.get("otp_challenges", {})),
             }
     except Exception:
-        return {"opening_cash_usd": 0.0, "transactions": []}
+        return {
+            "opening_cash_usd": 0.0,
+            "transactions": [],
+            "users": {},
+            "sessions": {},
+            "otp_challenges": {},
+        }
 
 
 def save_store(data: dict) -> None:
@@ -87,22 +120,341 @@ def save_store(data: dict) -> None:
         json.dump(data, f, indent=2)
 
 
+def get_user_from_token(store: dict, auth_header: Optional[str]) -> Optional[dict]:
+    if not auth_header:
+        return None
+    token = auth_header.replace("Bearer ", "").strip()
+    if not token:
+        return None
+    session = store.get("sessions", {}).get(token)
+    if not session:
+        return None
+    user_id = session.get("user_id")
+    return store.get("users", {}).get(user_id)
+
+
+def get_workspace_bucket(store: dict, user: Optional[dict]) -> dict:
+    """Returns the user's isolated financial workspace, or the default guest workspace."""
+    if user:
+        user.setdefault("workspace", {"opening_cash_usd": 0.0, "transactions": []})
+        return user["workspace"]
+    return store
+
+
 load_store()
 
 
 # ---------------------------------------------------------------------------
-# 3. DETERMINISTIC ANALYTICS & 2-SIGMA ANOMALY ENGINE
+# 3. AUTHENTICATION & OTP / VERIFICATION LINK ENGINE (EMAIL + MOBILE)
+# ---------------------------------------------------------------------------
+def normalize_identifier(channel: str, identifier: str) -> str:
+    raw = (identifier or "").strip()
+    if channel == "email":
+        return raw.lower()
+    # Keep leading '+' and digits for mobile numbers
+    cleaned = re.sub(r"[^\d+]", "", raw)
+    if cleaned and not cleaned.startswith("+"):
+        cleaned = "+91" + cleaned if len(cleaned) == 10 else "+" + cleaned
+    return cleaned
+
+
+def validate_identifier(channel: str, norm_id: str) -> Optional[str]:
+    if channel == "email":
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", norm_id):
+            return "Please enter a valid email address (e.g., founder@company.com)."
+        return None
+    if channel == "mobile":
+        digits = re.sub(r"\D", "", norm_id)
+        if len(digits) < 10 or len(digits) > 15:
+            return "Please enter a valid mobile number with country code (e.g., +919876543210)."
+        return None
+    return "Unsupported verification channel. Choose 'email' or 'mobile'."
+
+
+def mask_identifier(channel: str, norm_id: str) -> str:
+    if channel == "email":
+        parts = norm_id.split("@")
+        name = parts[0]
+        masked_name = (name[:2] + "***") if len(name) > 2 else (name[:1] + "***")
+        return f"{masked_name}@{parts[1]}"
+    if len(norm_id) >= 6:
+        return f"{norm_id[:4]}****{norm_id[-2:]}"
+    return norm_id
+
+
+def dispatch_email_verification(to_email: str, otp_code: str, magic_token: str, full_name: str, base_url: str) -> bool:
+    if not (SMTP_USER and SMTP_PASS):
+        return False
+    try:
+        verify_link = f"{base_url.rstrip('/')}/?verify_token={magic_token}" if base_url else ""
+        msg = EmailMessage()
+        msg["Subject"] = f"{otp_code} is your TREND IQ Verification Code"
+        msg["From"] = f"TREND IQ Security <{SMTP_USER}>"
+        msg["To"] = to_email
+
+        plain_body = (
+            f"Hi {full_name or 'Founder'},\n\n"
+            f"Your TREND IQ one-time verification code is: {otp_code}\n"
+            f"This code expires in 5 minutes.\n"
+        )
+        if verify_link:
+            plain_body += f"\nOr click this direct verification link to sign in:\n{verify_link}\n"
+
+        html_body = f"""
+        <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
+          <h2 style="color:#1e3a8a;margin-top:0;">TREND IQ — Account Verification</h2>
+          <p style="color:#334155;">Hi <strong>{full_name or 'Founder'}</strong>,</p>
+          <p style="color:#334155;">Use the 6-digit verification code below to complete your sign in:</p>
+          <div style="background:#f1f5f9;padding:16px;border-radius:10px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#0f172a;margin:16px 0;">
+            {otp_code}
+          </div>
+          {f'<p style="text-align:center;margin:20px 0;"><a href="{verify_link}" style="background:#2563eb;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;">Verify Email & Sign In</a></p>' if verify_link else ''}
+          <p style="color:#64748b;font-size:12px;">This verification code expires in 5 minutes. If you did not request this, safely ignore this email.</p>
+        </div>
+        """
+        msg.set_content(plain_body)
+        msg.add_alternative(html_body, subtype="html")
+
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+        return True
+    except Exception as exc:
+        print(f"[Auth Warning] SMTP delivery failed: {exc}")
+        return False
+
+
+def dispatch_sms_verification(to_mobile: str, otp_code: str) -> bool:
+    # Option A: Twilio SMS
+    if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER:
+        try:
+            url = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json"
+            payload = urllib.parse.urlencode({
+                "To": to_mobile,
+                "From": TWILIO_FROM_NUMBER,
+                "Body": f"Your TREND IQ verification OTP is {otp_code}. Valid for 5 minutes.",
+            }).encode("utf-8")
+            import base64
+            auth_b64 = base64.b64encode(f"{TWILIO_ACCOUNT_SID}:{TWILIO_AUTH_TOKEN}".encode("utf-8")).decode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Authorization": f"Basic {auth_b64}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return 200 <= resp.status < 300
+        except Exception as exc:
+            print(f"[Auth Warning] Twilio SMS failed: {exc}")
+
+    # Option B: Fast2SMS (India)
+    if FAST2SMS_API_KEY:
+        try:
+            digits_10 = re.sub(r"\D", "", to_mobile)[-10:]
+            payload = json.dumps({
+                "route": "otp",
+                "variables_values": otp_code,
+                "numbers": digits_10,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://www.fast2sms.com/dev/bulkV2",
+                data=payload,
+                headers={
+                    "authorization": FAST2SMS_API_KEY,
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return 200 <= resp.status < 300
+        except Exception as exc:
+            print(f"[Auth Warning] Fast2SMS failed: {exc}")
+
+    return False
+
+
+def auth_request_otp(
+    mode: str,
+    channel: str,
+    identifier: str,
+    full_name: str = "",
+    base_url: str = "",
+) -> dict:
+    mode = (mode or "signin").strip().lower()
+    channel = (channel or "email").strip().lower()
+    norm_id = normalize_identifier(channel, identifier)
+
+    err = validate_identifier(channel, norm_id)
+    if err:
+        raise ValueError(err)
+
+    store = load_store()
+    users = store.setdefault("users", {})
+    existing_user = next(
+        (u for u in users.values() if u.get(channel) == norm_id),
+        None,
+    )
+
+    if mode == "signin" and not existing_user:
+        raise ValueError(f"No account found for this {channel}. Please switch to Sign Up first.")
+    if mode == "signup" and existing_user:
+        raise ValueError(f"An account already exists for this {channel}. Please switch to Sign In.")
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    magic_token = secrets.token_urlsafe(24)
+    expires_at = time.time() + 300  # 5 minutes
+
+    challenge_key = f"{channel}:{norm_id}"
+    store.setdefault("otp_challenges", {})[challenge_key] = {
+        "mode": mode,
+        "channel": channel,
+        "identifier": norm_id,
+        "full_name": (full_name or "").strip(),
+        "otp": otp_code,
+        "magic_token": magic_token,
+        "expires_at": expires_at,
+    }
+    save_store(store)
+
+    sent_live = False
+    if channel == "email":
+        sent_live = dispatch_email_verification(
+            norm_id,
+            otp_code,
+            magic_token,
+            full_name or (existing_user.get("fullName") if existing_user else "Founder"),
+            base_url,
+        )
+    elif channel == "mobile":
+        sent_live = dispatch_sms_verification(norm_id, otp_code)
+
+    response = {
+        "status": "otp_sent",
+        "channel": channel,
+        "identifier": norm_id,
+        "maskedTarget": mask_identifier(channel, norm_id),
+        "expiresInSeconds": 300,
+        "deliveryMode": ("live_email" if channel == "email" else "live_sms") if sent_live else "sandbox_preview",
+        "magicToken": magic_token,
+    }
+    # When live SMTP / SMS credentials aren't configured yet, include sandbox OTP so testing never blocks
+    if not sent_live:
+        response["sandboxOtp"] = otp_code
+    return response
+
+
+def auth_verify_otp(
+    channel: str,
+    identifier: str = "",
+    otp: str = "",
+    magic_token: str = "",
+) -> dict:
+    store = load_store()
+    challenges = store.setdefault("otp_challenges", {})
+    now_ts = time.time()
+
+    matched_key = None
+    challenge = None
+
+    if magic_token:
+        for k, ch in challenges.items():
+            if ch.get("magic_token") == magic_token.strip():
+                matched_key = k
+                challenge = ch
+                break
+        if not challenge:
+            raise ValueError("Invalid or already used verification link.")
+    else:
+        channel = (channel or "email").strip().lower()
+        norm_id = normalize_identifier(channel, identifier)
+        matched_key = f"{channel}:{norm_id}"
+        challenge = challenges.get(matched_key)
+        if not challenge:
+            raise ValueError("No active verification request found. Please request a new OTP.")
+        if challenge.get("otp") != (otp or "").strip():
+            raise ValueError("Incorrect 6-digit OTP code. Please check and try again.")
+
+    if now_ts > float(challenge.get("expires_at", 0)):
+        challenges.pop(matched_key, None)
+        save_store(store)
+        raise ValueError("This verification code has expired. Please request a new OTP.")
+
+    ch_channel = challenge["channel"]
+    ch_id = challenge["identifier"]
+    users = store.setdefault("users", {})
+    user = next((u for u in users.values() if u.get(ch_channel) == ch_id), None)
+
+    if not user:
+        user_id = f"usr_{secrets.token_hex(6)}"
+        display_name = challenge.get("full_name") or (
+            ch_id.split("@")[0].replace(".", " ").title() if ch_channel == "email" else f"Founder {ch_id[-4:]}"
+        )
+        user = {
+            "id": user_id,
+            "fullName": display_name,
+            "email": ch_id if ch_channel == "email" else "",
+            "mobile": ch_id if ch_channel == "mobile" else "",
+            "verifiedChannel": ch_channel,
+            "createdAt": datetime.utcnow().isoformat(),
+            "workspace": {
+                "opening_cash_usd": 0.0,
+                "transactions": [],
+            },
+        }
+        users[user_id] = user
+    else:
+        if challenge.get("full_name") and not user.get("fullName"):
+            user["fullName"] = challenge["full_name"]
+
+    # Consume OTP challenge and create session token
+    challenges.pop(matched_key, None)
+    session_token = secrets.token_hex(24)
+    store.setdefault("sessions", {})[session_token] = {
+        "user_id": user["id"],
+        "created_at": datetime.utcnow().isoformat(),
+    }
+    save_store(store)
+
+    return {
+        "status": "authenticated",
+        "token": session_token,
+        "user": {
+            "id": user["id"],
+            "fullName": user["fullName"],
+            "email": user.get("email", ""),
+            "mobile": user.get("mobile", ""),
+            "verifiedChannel": user.get("verifiedChannel", ch_channel),
+        },
+    }
+
+
+def auth_logout(auth_header: Optional[str]) -> dict:
+    if auth_header:
+        token = auth_header.replace("Bearer ", "").strip()
+        store = load_store()
+        if token in store.get("sessions", {}):
+            store["sessions"].pop(token, None)
+            save_store(store)
+    return {"status": "logged_out"}
+
+
+# ---------------------------------------------------------------------------
+# 4. DETERMINISTIC ANALYTICS & 2-SIGMA ANOMALY ENGINE
 # ---------------------------------------------------------------------------
 def compute_grounded_analytics(
     rev_growth_pct: float = 5.0,
     exp_adj_pct: float = 0.0,
-    capex_usd: float = 0.0
+    capex_usd: float = 0.0,
+    auth_header: Optional[str] = None,
 ) -> dict:
-    """Computes exact financial ratios, 2-sigma anomalies, and runway from store."""
+    """Computes exact financial ratios, 2-sigma anomalies, and runway from active workspace."""
     store = load_store()
-    opening_cash = float(store.get("opening_cash_usd", 0.0))
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
+
+    opening_cash = float(bucket.get("opening_cash_usd", 0.0))
     rows = sorted(
-        store.get("transactions", []),
+        bucket.get("transactions", []),
         key=lambda r: r.get("date", ""),
         reverse=True,
     )
@@ -125,7 +477,6 @@ def compute_grounded_analytics(
             cat_expenses.setdefault(cat, []).append(amt)
             cat_totals[cat] = cat_totals.get(cat, 0.0) + amt
 
-    # 2-Sigma statistical outlier detection per category
     cat_stats = {}
     for cat, vals in cat_expenses.items():
         mean_val = sum(vals) / len(vals)
@@ -172,7 +523,6 @@ def compute_grounded_analytics(
     avg_monthly_burn = total_exp / month_count if rows else 0.0
     net_margin_pct = (net_profit / total_rev * 100.0) if total_rev > 0 else 0.0
 
-    # Month-by-month runway simulation (up to 60 months)
     cash_sim = current_cash
     runway_months = 0.0
     if rows or opening_cash > 0:
@@ -191,6 +541,13 @@ def compute_grounded_analytics(
             runway_months = 60.0
 
     return {
+        "user": {
+            "id": user["id"],
+            "fullName": user["fullName"],
+            "email": user.get("email", ""),
+            "mobile": user.get("mobile", ""),
+            "verifiedChannel": user.get("verifiedChannel", "email"),
+        } if user else None,
         "openingCashUSD": round(opening_cash, 2),
         "totalRevenueUSD": round(total_rev, 2),
         "totalExpensesUSD": round(total_exp, 2),
@@ -207,18 +564,22 @@ def compute_grounded_analytics(
 
 
 # ---------------------------------------------------------------------------
-# 4. SHARED STORAGE & REAL AI ("BANKS") HANDLERS
+# 5. WORKSPACE STORAGE & REAL AI ("BANKS") HANDLERS
 # ---------------------------------------------------------------------------
-def db_update_opening_cash(opening_cash_usd: float) -> dict:
+def db_update_opening_cash(opening_cash_usd: float, auth_header: Optional[str] = None) -> dict:
     store = load_store()
-    store["opening_cash_usd"] = max(0.0, float(opening_cash_usd))
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
+    bucket["opening_cash_usd"] = max(0.0, float(opening_cash_usd))
     save_store(store)
-    return {"status": "ok", "openingCashUSD": store["opening_cash_usd"]}
+    return {"status": "ok", "openingCashUSD": bucket["opening_cash_usd"]}
 
 
-def db_add_transactions_batch(transactions: List[dict]) -> dict:
+def db_add_transactions_batch(transactions: List[dict], auth_header: Optional[str] = None) -> dict:
     store = load_store()
-    existing_map = {t["id"]: t for t in store["transactions"] if "id" in t}
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
+    existing_map = {t["id"]: t for t in bucket["transactions"] if "id" in t}
     now_iso = datetime.utcnow().isoformat()
     for tx in transactions:
         tx_id = tx.get("id") or f"tx_{os.urandom(4).hex()}"
@@ -232,15 +593,17 @@ def db_add_transactions_batch(transactions: List[dict]) -> dict:
             "auto_tagged": bool(tx.get("autoTagged", tx.get("auto_tagged", False))),
             "created_at": now_iso,
         }
-    store["transactions"] = list(existing_map.values())
+    bucket["transactions"] = list(existing_map.values())
     save_store(store)
     return {"status": "ok", "inserted": len(transactions)}
 
 
-def db_edit_transaction(tx_id: str, tx: dict) -> bool:
+def db_edit_transaction(tx_id: str, tx: dict, auth_header: Optional[str] = None) -> bool:
     store = load_store()
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
     updated = False
-    for item in store["transactions"]:
+    for item in bucket["transactions"]:
         if item.get("id") == tx_id:
             item["date"] = tx.get("date", item.get("date"))
             item["description"] = tx.get("description", item.get("description"))
@@ -255,15 +618,22 @@ def db_edit_transaction(tx_id: str, tx: dict) -> bool:
     return updated
 
 
-def db_delete_transaction(tx_id: str) -> dict:
+def db_delete_transaction(tx_id: str, auth_header: Optional[str] = None) -> dict:
     store = load_store()
-    store["transactions"] = [t for t in store["transactions"] if t.get("id") != tx_id]
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
+    bucket["transactions"] = [t for t in bucket["transactions"] if t.get("id") != tx_id]
     save_store(store)
     return {"status": "ok", "deleted": tx_id}
 
 
-def db_reset_all_data() -> dict:
-    save_store({"opening_cash_usd": 0.0, "transactions": []})
+def db_reset_all_data(auth_header: Optional[str] = None) -> dict:
+    store = load_store()
+    user = get_user_from_token(store, auth_header)
+    bucket = get_workspace_bucket(store, user)
+    bucket["opening_cash_usd"] = 0.0
+    bucket["transactions"] = []
+    save_store(store)
     return {"status": "ok", "message": "Workspace reset to zero state"}
 
 
@@ -274,27 +644,28 @@ def generate_banks_reply(
     sim_capex_usd: float = 0.0,
     currency: str = "USD",
     history: Optional[List[dict]] = None,
+    auth_header: Optional[str] = None,
 ) -> dict:
     metrics = compute_grounded_analytics(
         rev_growth_pct=sim_rev_growth_pct,
         exp_adj_pct=sim_exp_adj_pct,
         capex_usd=sim_capex_usd,
+        auth_header=auth_header,
     )
     api_key = get_gemini_api_key()
     if not api_key:
         return {
             "reply": (
                 "Banks is connected to your Python server, but <strong>GEMINI_API_KEY</strong> is not set yet. "
-                "Create a file named <code>api_key.txt</code> in your project folder containing your Gemini API key, "
-                "or set <code>$env:GEMINI_API_KEY</code> in PowerShell. "
                 f"(Verified Cash Balance: ${metrics['currentCashUSD']:,.2f} | Runway: {metrics['simulatedRunwayMonths']} months)"
             )
         }
 
+    founder_name = metrics["user"]["fullName"] if metrics.get("user") else "Founder"
     system_instruction = (
         "You are Banks, the Autonomous AI Chief Financial Officer (CFO) inside TREND IQ. "
-        "You advise startup founders and small business owners in a friendly, sharp, executive tone. "
-        "If the user greets you casually (like 'yo' or 'hi'), greet them back briefly as Banks and offer a quick, specific insight from their verified numbers. "
+        f"You are advising {founder_name} in a friendly, sharp, executive tone. "
+        "If the user greets you casually (like 'yo' or 'hi'), greet them back briefly by name as Banks and offer a quick, specific insight from their verified numbers. "
         "CRITICAL RULE: Never invent numbers. Base every financial figure strictly on the verified ledger metrics JSON below. "
         f"Active display currency preference: {currency} (1 USD = 83 INR if converting).\n\n"
         f"VERIFIED LEDGER METRICS:\n{json.dumps(metrics, indent=2)}"
@@ -350,36 +721,14 @@ def generate_banks_reply(
         except Exception as exc:
             last_error = str(exc)
 
-    # Auto-discover any available generateContent model on this API key if all defaults 404
-    try:
-        list_req = urllib.request.Request(
-            "https://generativelanguage.googleapis.com/v1beta/models",
-            headers={"x-goog-api-key": api_key},
-            method="GET",
-        )
-        with urllib.request.urlopen(list_req, timeout=15) as resp:
-            models_data = json.loads(resp.read().decode("utf-8")).get("models", [])
-            valid_models = [
-                m["name"] for m in models_data
-                if "generateContent" in m.get("supportedGenerationMethods", [])
-            ]
-            flash_models = [m for m in valid_models if "flash" in m.lower()]
-            for candidate in (flash_models + valid_models)[:3]:
-                try:
-                    return try_call_model(candidate)
-                except Exception:
-                    continue
-    except Exception:
-        pass
-
     raise RuntimeError(f"Gemini API rejected request: {last_error}")
 
 
 # ---------------------------------------------------------------------------
-# 5. FASTAPI ROUTES (FOR PRODUCTION DEPLOYMENT)
+# 6. FASTAPI ROUTES (FOR PRODUCTION DEPLOYMENT ON RENDER)
 # ---------------------------------------------------------------------------
 if HAS_FASTAPI:
-    app = FastAPI(title="TREND IQ — Autonomous Financial Officer API", version="1.0.0")
+    app = FastAPI(title="TREND IQ — Autonomous Financial Officer API", version="2.0.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -387,6 +736,19 @@ if HAS_FASTAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    class OtpRequestIn(BaseModel):
+        mode: str = "signin"
+        channel: str = "email"
+        identifier: str
+        fullName: Optional[str] = ""
+        baseUrl: Optional[str] = ""
+
+    class OtpVerifyIn(BaseModel):
+        channel: str = "email"
+        identifier: Optional[str] = ""
+        otp: Optional[str] = ""
+        magicToken: Optional[str] = ""
 
     class TransactionIn(BaseModel):
         id: Optional[str] = None
@@ -418,34 +780,82 @@ if HAS_FASTAPI:
             return FileResponse(html_path)
         return HTMLResponse("<h3>TREND IQ Backend is running!</h3>")
 
+    # Auth Endpoints
+    @app.post("/api/auth/request-otp")
+    def request_otp(payload: OtpRequestIn):
+        try:
+            return auth_request_otp(
+                payload.mode,
+                payload.channel,
+                payload.identifier,
+                payload.fullName or "",
+                payload.baseUrl or "",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/auth/verify-otp")
+    def verify_otp(payload: OtpVerifyIn):
+        try:
+            return auth_verify_otp(
+                payload.channel,
+                payload.identifier or "",
+                payload.otp or "",
+                payload.magicToken or "",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/api/auth/me")
+    def get_current_user(authorization: Optional[str] = Header(default=None)):
+        store = load_store()
+        user = get_user_from_token(store, authorization)
+        if not user:
+            return {"authenticated": False, "user": None}
+        return {
+            "authenticated": True,
+            "user": {
+                "id": user["id"],
+                "fullName": user["fullName"],
+                "email": user.get("email", ""),
+                "mobile": user.get("mobile", ""),
+                "verifiedChannel": user.get("verifiedChannel", "email"),
+            },
+        }
+
+    @app.post("/api/auth/logout")
+    def logout_user(authorization: Optional[str] = Header(default=None)):
+        return auth_logout(authorization)
+
+    # Workspace & Ledger Endpoints
     @app.get("/api/state")
-    def get_workspace_state():
-        return compute_grounded_analytics()
+    def get_workspace_state(authorization: Optional[str] = Header(default=None)):
+        return compute_grounded_analytics(auth_header=authorization)
 
     @app.post("/api/opening-cash")
-    def update_opening_cash(payload: OpeningCashIn):
-        return db_update_opening_cash(payload.openingCashUSD)
+    def update_opening_cash(payload: OpeningCashIn, authorization: Optional[str] = Header(default=None)):
+        return db_update_opening_cash(payload.openingCashUSD, auth_header=authorization)
 
     @app.post("/api/transactions/batch")
-    def add_transactions_batch(payload: BatchTransactionsIn):
-        return db_add_transactions_batch([t.dict() for t in payload.transactions])
+    def add_transactions_batch(payload: BatchTransactionsIn, authorization: Optional[str] = Header(default=None)):
+        return db_add_transactions_batch([t.dict() for t in payload.transactions], auth_header=authorization)
 
     @app.put("/api/transactions/{tx_id}")
-    def edit_transaction(tx_id: str, payload: TransactionIn):
-        if not db_edit_transaction(tx_id, payload.dict()):
+    def edit_transaction(tx_id: str, payload: TransactionIn, authorization: Optional[str] = Header(default=None)):
+        if not db_edit_transaction(tx_id, payload.dict(), auth_header=authorization):
             raise HTTPException(status_code=404, detail="Transaction not found")
         return {"status": "ok", "id": tx_id}
 
     @app.delete("/api/transactions/{tx_id}")
-    def delete_transaction(tx_id: str):
-        return db_delete_transaction(tx_id)
+    def delete_transaction(tx_id: str, authorization: Optional[str] = Header(default=None)):
+        return db_delete_transaction(tx_id, auth_header=authorization)
 
     @app.post("/api/reset")
-    def reset_all_data():
-        return db_reset_all_data()
+    def reset_all_data(authorization: Optional[str] = Header(default=None)):
+        return db_reset_all_data(auth_header=authorization)
 
     @app.post("/api/banks/chat")
-    def chat_with_banks(req: ChatRequest):
+    def chat_with_banks(req: ChatRequest, authorization: Optional[str] = Header(default=None)):
         try:
             return generate_banks_reply(
                 req.message,
@@ -454,13 +864,14 @@ if HAS_FASTAPI:
                 req.simCapexUSD,
                 req.currency,
                 req.history,
+                auth_header=authorization,
             )
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------
-# 6. ZERO-DEPENDENCY BUILT-IN SERVER (RUNS VIA VS CODE PLAY BUTTON)
+# 7. ZERO-DEPENDENCY BUILT-IN SERVER (RUNS VIA VS CODE PLAY BUTTON)
 # ---------------------------------------------------------------------------
 class BuiltinTrendIQHandler(BaseHTTPRequestHandler):
     def _send_json(self, status_code: int, payload: dict):
@@ -479,6 +890,7 @@ class BuiltinTrendIQHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        auth_header = self.headers.get("Authorization")
         if path == "/":
             html_path = resolve_frontend_file()
             if os.path.exists(html_path):
@@ -491,20 +903,63 @@ class BuiltinTrendIQHandler(BaseHTTPRequestHandler):
                 self.wfile.write(content)
             else:
                 self._send_json(404, {"error": f"Frontend file '{html_path}' not found"})
+        elif path == "/api/auth/me":
+            store = load_store()
+            user = get_user_from_token(store, auth_header)
+            if not user:
+                self._send_json(200, {"authenticated": False, "user": None})
+            else:
+                self._send_json(200, {
+                    "authenticated": True,
+                    "user": {
+                        "id": user["id"],
+                        "fullName": user["fullName"],
+                        "email": user.get("email", ""),
+                        "mobile": user.get("mobile", ""),
+                        "verifiedChannel": user.get("verifiedChannel", "email"),
+                    },
+                })
         elif path == "/api/state":
-            self._send_json(200, compute_grounded_analytics())
+            self._send_json(200, compute_grounded_analytics(auth_header=auth_header))
         else:
             self._send_json(404, {"error": "Not found"})
 
     def do_POST(self):
         path = urlparse(self.path).path
+        auth_header = self.headers.get("Authorization")
         body = self._read_json()
-        if path == "/api/opening-cash":
-            self._send_json(200, db_update_opening_cash(body.get("openingCashUSD", 0.0)))
+
+        if path == "/api/auth/request-otp":
+            try:
+                res = auth_request_otp(
+                    body.get("mode", "signin"),
+                    body.get("channel", "email"),
+                    body.get("identifier", ""),
+                    body.get("fullName", ""),
+                    body.get("baseUrl", ""),
+                )
+                self._send_json(200, res)
+            except ValueError as exc:
+                self._send_json(400, {"detail": str(exc)})
+        elif path == "/api/auth/verify-otp":
+            try:
+                res = auth_verify_otp(
+                    body.get("channel", "email"),
+                    body.get("identifier", ""),
+                    body.get("otp", ""),
+                    body.get("magicToken", ""),
+                )
+                self._send_json(200, res)
+            except ValueError as exc:
+                self._send_json(400, {"detail": str(exc)})
+        elif path == "/api/auth/logout":
+            self._send_json(200, auth_logout(auth_header))
+        elif path == "/api/opening-cash":
+            self._send_json(200, db_update_opening_cash(body.get("openingCashUSD", 0.0), auth_header=auth_header))
         elif path == "/api/transactions/batch":
-            self._send_json(200, db_add_transactions_batch(body.get("transactions", [])))
+            self._send_json(200, db_add_transactions_batch(body.get("transactions", []), auth_header=auth_header))
         elif path == "/api/reset":
-            self._send_json(200, db_reset_all_data())
+            self._send_json(200, db_reset_all_data(auth_header=auth_header))
         elif path == "/api/banks/chat":
             try:
                 res = generate_banks_reply(
@@ -514,6 +969,7 @@ class BuiltinTrendIQHandler(BaseHTTPRequestHandler):
                     float(body.get("simCapexUSD", 0.0)),
                     body.get("currency", "USD"),
                     body.get("history", []),
+                    auth_header=auth_header,
                 )
                 self._send_json(200, res)
             except Exception as exc:
@@ -523,19 +979,21 @@ class BuiltinTrendIQHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path = urlparse(self.path).path
+        auth_header = self.headers.get("Authorization")
         if path.startswith("/api/transactions/"):
             tx_id = path.split("/")[-1]
             body = self._read_json()
-            if db_edit_transaction(tx_id, body):
+            if db_edit_transaction(tx_id, body, auth_header=auth_header):
                 self._send_json(200, {"status": "ok", "id": tx_id})
             else:
                 self._send_json(404, {"detail": "Transaction not found"})
 
     def do_DELETE(self):
         path = urlparse(self.path).path
+        auth_header = self.headers.get("Authorization")
         if path.startswith("/api/transactions/"):
             tx_id = path.split("/")[-1]
-            self._send_json(200, db_delete_transaction(tx_id))
+            self._send_json(200, db_delete_transaction(tx_id, auth_header=auth_header))
 
 
 if __name__ == "__main__":
